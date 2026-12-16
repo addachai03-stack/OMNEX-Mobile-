@@ -1,0 +1,11 @@
+{
+  "name": "OMNEX Mobile",
+  "short_name": "OMNEX",
+  "description": "Mobile control panel for the OMNEX remote browser agent.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#090d18",
+  "theme_color": "#090d18",
+  "icons": []
+}
