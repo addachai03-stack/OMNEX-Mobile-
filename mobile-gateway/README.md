@@ -56,10 +56,6 @@ Worker API (all requests require `Authorization: Bearer <OMNEX_WORKER_TOKEN>`):
 - Put the service behind HTTPS and a rate-limiting reverse proxy before exposing it.
 - Do not deploy with the example or missing secrets.
 
-The next phase is a worker that uses a remote Playwright browser and a reviewed
-adapter to the reusable Freefall planning/safety components. That worker is not
-included in this queue foundation.
-
 
 ## Restricted browser worker (first executor)
 
