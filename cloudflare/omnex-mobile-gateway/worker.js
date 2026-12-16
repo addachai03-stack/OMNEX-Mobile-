@@ -59,7 +59,7 @@ export default {
     const worker = () => auth(request, env.OMNEX_WORKER_TOKEN);
     if (path === "/api/v1/health" && request.method === "GET") {
       if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
-      return json({ status: "ok", service: "omnex-mobile-gateway", executor: "not_attached" });
+      return json({ status: "ok", service: "omnex-mobile-gateway", executor: "scheduled_read_only", executor_mode: "github_actions", task_limit_per_run: 1, schedule_minutes: 5 });
     }
     if (path === "/api/v1/tasks" && request.method === "GET") {
       if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
