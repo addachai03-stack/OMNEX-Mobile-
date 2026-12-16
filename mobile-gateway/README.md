@@ -100,3 +100,13 @@ commands are acknowledged as plans; no browser action is executed.
 A remotely hosted Brain must be reached over WSS inside a private network or
 VPN. Do not expose the unauthenticated Freefall session endpoint directly to
 the public internet. The bridge does not send provider keys or owner tokens.
+
+
+## Private Freefall Brain deployment
+
+A pinned Docker deployment package is available in
+`deploy/freefall-brain/`. It runs the upstream Brain server only and binds
+the host port to loopback. Use Tailscale Serve for private WSS; do not expose
+the Freefall session socket publicly. See
+[`deploy/freefall-brain/README.md`](../deploy/freefall-brain/README.md)
+for host setup, tailnet access control, and verification steps.
