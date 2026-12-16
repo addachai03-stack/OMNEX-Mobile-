@@ -1,6 +1,6 @@
 const ORIGIN = "https://addachai03-stack.github.io";
 const MAX_TASK_CHARS = 2000;
-const STATES = new Set(["queued", "running", "completed", "failed", "stopped", "needs_confirmation"]);
+const STATES = new Set(["running", "completed", "failed", "stopped"]);
 
 function json(data, status = 200, origin = ORIGIN) {
   return new Response(JSON.stringify(data), {
@@ -92,6 +92,11 @@ export default {
       if (!worker()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
       const workerId = (request.headers.get("x-omnex-worker") || "worker").slice(0, 80);
       const now = Math.floor(Date.now() / 1000);
+      const staleBefore = now - 900;
+      await env.DB.prepare("UPDATE tasks SET status='stopped',summary='Worker lease expired after stop request',updated_at=? WHERE status='running' AND stop_requested=1 AND updated_at<?")
+        .bind(now, staleBefore).run();
+      await env.DB.prepare("UPDATE tasks SET status='queued',worker_id=NULL,summary='Worker lease expired; requeued for retry',updated_at=? WHERE status='running' AND stop_requested=0 AND updated_at<?")
+        .bind(now, staleBefore).run();
       const row = await env.DB.prepare("UPDATE tasks SET status='running',worker_id=?,updated_at=? WHERE id=(SELECT id FROM tasks WHERE status='queued' ORDER BY created_at ASC LIMIT 1) AND status='queued' RETURNING *")
         .bind(workerId, now).first();
       return json({ task: row ? task(row) : null });
@@ -118,13 +123,16 @@ export default {
         return json({ error: "Invalid status, summary or verified flag" }, 422);
       }
       if (status === "completed" && verified !== true) return json({ error: "A completed task requires verified=true" }, 409);
+      if (verified && status !== "completed") return json({ error: "Only completed tasks may be verified" }, 422);
       const row = await env.DB.prepare("SELECT * FROM tasks WHERE id=?").bind(statusMatch[1]).first();
       if (!row) return json({ error: "Unknown task" }, 404);
       if (!workerId || row.worker_id !== workerId) return new Response(null, { status: 403, headers: cors(ORIGIN) });
+      if (row.status !== "running") return json({ error: "Only a running task may be updated by its worker" }, 409);
       if (row.stop_requested && !["stopped", "failed"].includes(status)) return json({ error: "Stop was requested; worker must stop this task" }, 409);
       const now = Math.floor(Date.now() / 1000);
-      const updated = await env.DB.prepare("UPDATE tasks SET status=?,summary=?,verified=?,updated_at=? WHERE id=? RETURNING *")
-        .bind(status, summary, verified ? 1 : 0, now, statusMatch[1]).first();
+      const updated = await env.DB.prepare("UPDATE tasks SET status=?,summary=?,verified=?,updated_at=? WHERE id=? AND worker_id=? AND status='running' AND (stop_requested=0 OR ? IN ('stopped','failed')) RETURNING *")
+        .bind(status, summary, verified ? 1 : 0, now, statusMatch[1], workerId, status).first();
+      if (!updated) return json({ error: "Task state changed before the update; refresh and stop if requested" }, 409);
       return json({ task: task(updated) });
     }
     return json({ error: "Not found" }, 404);
