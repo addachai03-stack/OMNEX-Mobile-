@@ -7,6 +7,7 @@ on:
   pull_request:
     paths:
       - "mobile-gateway/**"
+      - "deploy/freefall-brain/**"
       - "mobile-web/**"
       - "tests/test_mobile_gateway.py"
       - "tests/test_mobile_worker.py"
