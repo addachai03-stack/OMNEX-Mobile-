@@ -11,7 +11,6 @@ import ipaddress
 import os
 import re
 import socket
-import time
 from urllib.parse import urlsplit
 
 import httpx
