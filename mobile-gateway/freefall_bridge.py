@@ -8,6 +8,7 @@ It never clicks, types, navigates, or submits anything in the browser.
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 import struct
 import time
@@ -16,6 +17,7 @@ from dataclasses import asdict, dataclass, field
 from urllib.parse import urlsplit
 
 import websockets
+from websockets.exceptions import WebSocketException
 
 _MEDIA_HEADER = struct.Struct(">BdI")
 _MAX_JPEG_BYTES = 8 * 1024 * 1024
@@ -47,10 +49,23 @@ def validate_brain_url(raw: str) -> str:
     parts = urlsplit(raw)
     if parts.scheme not in {"wss", "ws"} or not parts.hostname:
         raise ValueError("Freefall Brain URL must use wss://")
-    if parts.username or parts.password or parts.port not in (None, 443, 80):
-        raise ValueError("Freefall Brain URL credentials and custom ports are blocked")
-    if parts.scheme == "ws" and parts.hostname not in {"127.0.0.1", "::1", "localhost"}:
-        raise ValueError("Unencrypted ws:// is allowed only on loopback")
+    if parts.username or parts.password:
+        raise ValueError("Freefall Brain URL credentials are blocked")
+    try:
+        port = parts.port
+    except ValueError as exc:
+        raise ValueError("Freefall Brain URL port is invalid") from exc
+    if parts.scheme == "wss" and port not in (None, 443):
+        raise ValueError("Remote Freefall Brain must use the standard WSS port")
+    if parts.scheme == "ws":
+        if port not in (None, 80):
+            raise ValueError("Loopback Freefall Brain must use the standard WS port")
+        try:
+            loopback = ipaddress.ip_address(parts.hostname).is_loopback
+        except ValueError:
+            loopback = False
+        if not loopback:
+            raise ValueError("Unencrypted ws:// is allowed only on a loopback IP")
     if parts.path not in {"", "/", "/v1/session"} or parts.query or parts.fragment:
         raise ValueError("Freefall Brain URL path must be /v1/session")
     return raw.rstrip("/") + ("" if parts.path == "/v1/session" else "/v1/session")
@@ -76,8 +91,10 @@ async def _send_event(ws, event_type: str, data: dict, session_id: str | None) -
 
 def encode_screen_frame(jpeg: bytes, seq: int = 1, timestamp: float | None = None) -> bytes:
     """Encode protocol-v1 kind=1 JPEG frame (13-byte big-endian header)."""
-    if not isinstance(jpeg, bytes) or not jpeg or len(jpeg) > _MAX_JPEG_BYTES:
-        raise ValueError("JPEG frame must be 1 byte to 8 MiB")
+    if not isinstance(jpeg, bytes) or len(jpeg) < 4 or len(jpeg) > _MAX_JPEG_BYTES:
+        raise ValueError("JPEG frame must be 4 bytes to 8 MiB")
+    if not jpeg.startswith(b"\\xff\\xd8") or not jpeg.endswith(b"\\xff\\xd9"):
+        raise ValueError("Frame must contain a complete JPEG image")
     if type(seq) is not int or not 1 <= seq <= 0xFFFFFFFF:
         raise ValueError("Frame sequence must be a positive uint32")
     ts = time.monotonic() if timestamp is None else timestamp
@@ -237,7 +254,7 @@ async def preview_task(
         raise
     except (asyncio.TimeoutError, TimeoutError) as exc:
         raise FreefallBridgeError("Timed out communicating with Freefall Brain") from exc
-    except (OSError, websockets.WebSocketException, json.JSONDecodeError) as exc:
+    except (OSError, WebSocketException, json.JSONDecodeError) as exc:
         raise FreefallBridgeError(f"Freefall Brain connection failed: {type(exc).__name__}") from exc
 
     return result
