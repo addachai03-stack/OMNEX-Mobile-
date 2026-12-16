@@ -110,3 +110,27 @@ the host port to loopback. Use Tailscale Serve for private WSS; do not expose
 the Freefall session socket publicly. See
 [`deploy/freefall-brain/README.md`](../deploy/freefall-brain/README.md)
 for host setup, tailnet access control, and verification steps.
+
+## GitHub Actions browser worker
+
+The repository includes `.github/workflows/omnex-browser-worker.yml`. It
+runs one isolated, read-only browser task per invocation, can be started
+manually from GitHub Actions, and is also scheduled every five minutes.
+
+Before running it, add a repository Actions secret named
+`OMNEX_WORKER_TOKEN` containing the current worker bearer token. The token
+must match the Cloudflare Worker's `OMNEX_WORKER_TOKEN` secret. Optionally add
+an Actions variable named `OMNEX_BROWSER_ALLOWED_HOSTS` containing exact,
+comma-separated hostnames. The default allowlist is
+`example.com,www.example.com`.
+
+The first smoke-test task must be exactly
+`open https://example.com/`. The worker only supports HTTPS page inspection
+on allowlisted hosts. It uses a fresh browser context, reads page text and a
+screenshot, then closes the browser. It does not click, type, submit forms,
+log in, download files, or use saved browser profiles.
+
+Scheduled GitHub Actions are not real-time; queue pickup can take several
+minutes. The Freefall Brain URL is not configured by this workflow. Do not
+treat a successful page inspection as proof that the AI Brain or action
+executor is connected.
