@@ -184,7 +184,7 @@ async def run_worker() -> None:
                             if preview.errors:
                                 result += "\nBrain notices: " + "; ".join(preview.errors[:2])[:300]
                         except Exception as exc:
-                            result += f"\\n\\nFreefall Brain preview unavailable: {type(exc).__name__}."
+                            result += f"\n\nFreefall Brain preview unavailable: {type(exc).__name__}."
                     current = await _gateway_request(client, "GET", f"/internal/tasks/{task_id}")
                     if current["task"].get("stop_requested"):
                         await _gateway_request(
