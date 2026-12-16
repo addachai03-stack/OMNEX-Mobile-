@@ -41,7 +41,7 @@ Mobile client (all requests require `Authorization: Bearer <OMNEX_GATEWAY_TOKEN>
 Worker API (all requests require `Authorization: Bearer <OMNEX_WORKER_TOKEN>`):
 - `POST /internal/claim` claims the oldest queued task
 - `GET /internal/tasks/{task_id}` checks state and stop request
-- `POST /internal/tasks/{task_id}/status` updates status and summary
+- `POST /internal/tasks/{task_id}/status` updates status and summary; `completed` is rejected unless `verified: true` is supplied
 
 ## Safety and current limitations
 
