@@ -113,11 +113,13 @@ async def inspect_page(url: str) -> tuple[str, bytes]:
             title = (await page.title())[:300]
             text = (await page.locator("body").inner_text(timeout=5000))[:MAX_PAGE_TEXT]
             status = response.status if response else "unknown"
-            return (
+            screenshot = await page.screenshot(type="jpeg", quality=65, full_page=False)
+            summary = (
                 f"Verified page load (HTTP {status})\n"
                 f"URL: {final_url}\nTitle: {title or '(no title)'}\n\n"
                 f"Visible text (truncated to {MAX_PAGE_TEXT} chars):\n{text}"
             )
+            return summary, screenshot
         finally:
             await browser.close()
 
@@ -175,12 +177,12 @@ async def run_worker() -> None:
                             preview = await preview_task(FREEFALL_BRAIN_URL, prompt, screenshot)
                             details = preview.spoken[-2:] + ([preview.task_summary] if preview.task_summary else [])
                             plan_lines = preview.commands[:8]
-                            result += "\\n\\nFreefall Brain dry-run preview (no actions executed):\\n"
-                            result += "\\n".join(details)[:700]
+                            result += "\n\nFreefall Brain dry-run preview (no actions executed):\n"
+                            result += "\n".join(details)[:700]
                             if plan_lines:
-                                result += "\\nPlanned command lines (not executed):\\n" + "\\n".join(plan_lines)[:500]
+                                result += "\nPlanned command lines (not executed):\n" + "\n".join(plan_lines)[:500]
                             if preview.errors:
-                                result += "\\nBrain notices: " + "; ".join(preview.errors[:2])[:300]
+                                result += "\nBrain notices: " + "; ".join(preview.errors[:2])[:300]
                         except Exception as exc:
                             result += f"\\n\\nFreefall Brain preview unavailable: {type(exc).__name__}."
                     current = await _gateway_request(client, "GET", f"/internal/tasks/{task_id}")
