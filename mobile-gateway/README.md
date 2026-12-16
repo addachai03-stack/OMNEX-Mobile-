@@ -75,6 +75,8 @@ Set worker environment:
 - `OMNEX_WORKER_TOKEN`: private worker token (never the mobile token)
 - `OMNEX_BROWSER_ALLOWED_HOSTS`: exact comma-separated approved hostnames
 - `OMNEX_WORKER_ID`: optional stable worker name
+- `OMNEX_FREEFALL_BRAIN_URL`: optional Freefall Brain WebSocket URL; use
+  `wss://...` remotely or `ws://127.0.0.1...` for loopback only
 
 Run:
 ```bash
@@ -89,6 +91,11 @@ WebSocket handshake, JPEG media framing, task input and dry-run command
 acknowledgements. It is not yet integrated into `worker.py`, and no remote
 Brain connection has been tested. It records plans only; it never executes
 browser actions.
+
+When `OMNEX_FREEFALL_BRAIN_URL` is set, the worker sends the browser viewport
+JPEG and a page-analysis prompt to Freefall, then appends its response and
+planned command lines to the task summary. Only dry-run is advertised and all
+commands are acknowledged as plans; no browser action is executed.
 
 A remotely hosted Brain must be reached over WSS inside a private network or
 VPN. Do not expose the unauthenticated Freefall session endpoint directly to
