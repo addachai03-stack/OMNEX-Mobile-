@@ -5,7 +5,21 @@ import ipaddress
 import unittest
 from unittest.mock import patch
 
-from worker import parse_task, validate_url
+from worker import parse_task, validate_url, validate_worker_token
+
+
+class WorkerTokenTests(unittest.TestCase):
+    def test_trims_accidental_outer_whitespace(self):
+        token = "a" * 64
+        self.assertEqual(validate_worker_token("  " + token + "\n"), token)
+
+    def test_rejects_internal_whitespace(self):
+        with self.assertRaisesRegex(RuntimeError, "without spaces or newlines"):
+            validate_worker_token("a" * 32 + "\n" + "b" * 32)
+
+    def test_rejects_short_tokens(self):
+        with self.assertRaisesRegex(RuntimeError, "at least 32"):
+            validate_worker_token("short")
 
 
 class ValidateUrlTests(unittest.TestCase):
