@@ -19,6 +19,7 @@ import httpx
 WORKER_ID = os.environ.get("OMNEX_WORKER_ID", "omnex-browser-worker")[:80]
 GATEWAY_URL = os.environ.get("OMNEX_GATEWAY_URL", "").rstrip("/")
 WORKER_TOKEN = os.environ.get("OMNEX_WORKER_TOKEN", "")
+FREEFALL_BRAIN_URL = os.environ.get("OMNEX_FREEFALL_BRAIN_URL", "").strip()
 ALLOWED_HOSTS = {
     host.strip().lower().rstrip(".")
     for host in os.environ.get("OMNEX_BROWSER_ALLOWED_HOSTS", "").split(",")
@@ -89,8 +90,8 @@ async def _public_request(route, request, allowed_hosts):
         await route.abort()
 
 
-async def inspect_page(url: str) -> str:
-    """Open a page in an ephemeral isolated browser context and return bounded text."""
+async def inspect_page(url: str) -> tuple[str, bytes]:
+    """Open a page in an ephemeral isolated context; return bounded text and a JPEG frame."""
     from playwright.async_api import async_playwright
 
     allowed = set(ALLOWED_HOSTS)
@@ -161,7 +162,27 @@ async def run_worker() -> None:
                         )
                         continue
                     url = parse_task(task["text"])
-                    result = await inspect_page(url)
+                    result, screenshot = await inspect_page(url)
+                    if FREEFALL_BRAIN_URL:
+                        try:
+                            from freefall_bridge import preview_task
+
+                            prompt = (
+                                "Analyze the current browser screenshot. Summarize the page and identify "
+                                "useful next steps for this request: " + task["text"] +
+                                ". This client is dry-run only; do not claim any action was performed."
+                            )
+                            preview = await preview_task(FREEFALL_BRAIN_URL, prompt, screenshot)
+                            details = preview.spoken[-2:] + ([preview.task_summary] if preview.task_summary else [])
+                            plan_lines = preview.commands[:8]
+                            result += "\\n\\nFreefall Brain dry-run preview (no actions executed):\\n"
+                            result += "\\n".join(details)[:700]
+                            if plan_lines:
+                                result += "\\nPlanned command lines (not executed):\\n" + "\\n".join(plan_lines)[:500]
+                            if preview.errors:
+                                result += "\\nBrain notices: " + "; ".join(preview.errors[:2])[:300]
+                        except Exception as exc:
+                            result += f"\\n\\nFreefall Brain preview unavailable: {type(exc).__name__}."
                     current = await _gateway_request(client, "GET", f"/internal/tasks/{task_id}")
                     if current["task"].get("stop_requested"):
                         await _gateway_request(
