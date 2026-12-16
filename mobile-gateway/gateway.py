@@ -181,7 +181,7 @@ async def worker_task(request: Request):
     summary = data.get("summary", "")
     verified = data.get("verified", False)
     worker_id = request.headers.get("x-omnex-worker", "")[:80]
-    if status not in VALID_STATES or not isinstance(summary, str) or len(summary) > 1000 or not isinstance(verified, bool):
+    if not isinstance(status, str) or status not in VALID_STATES or not isinstance(summary, str) or len(summary) > 1000 or not isinstance(verified, bool):
         return JSONResponse({"error": "Invalid status, summary or verified flag"}, status_code=422)
     if status == "completed" and verified is not True:
         return JSONResponse({"error": "A completed task requires verified=true"}, status_code=409)
