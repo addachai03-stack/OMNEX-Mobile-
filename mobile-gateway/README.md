@@ -5,9 +5,9 @@ separate worker API. It stores tasks in SQLite so queued work survives a
 gateway restart.
 
 The gateway includes a restricted Playwright browser worker and a separate
-Freefall protocol-v1 dry-run bridge module. The bridge can open a Freefall
-session, send a JPEG frame and task, and collect planned commands without
-executing them. It is not yet wired into the worker queue.
+Freefall protocol-v1 dry-run bridge module. When configured, the worker sends
+a browser JPEG and analysis prompt to Freefall, then records planned commands
+without executing them.
 
 ## Requirements
 
@@ -88,9 +88,9 @@ Application DNS checks alone are not a complete SSRF boundary.
 
 **Freefall bridge status:** `freefall_bridge.py` implements the narrow v1
 WebSocket handshake, JPEG media framing, task input and dry-run command
-acknowledgements. It is not yet integrated into `worker.py`, and no remote
-Brain connection has been tested. It records plans only; it never executes
-browser actions.
+acknowledgements. It is optionally integrated into `worker.py`; no remote
+Brain connection has been tested yet. It records plans only; it never
+executes browser actions.
 
 When `OMNEX_FREEFALL_BRAIN_URL` is set, the worker sends the browser viewport
 JPEG and a page-analysis prompt to Freefall, then appends its response and
