@@ -93,7 +93,7 @@ def encode_screen_frame(jpeg: bytes, seq: int = 1, timestamp: float | None = Non
     """Encode protocol-v1 kind=1 JPEG frame (13-byte big-endian header)."""
     if not isinstance(jpeg, bytes) or len(jpeg) < 4 or len(jpeg) > _MAX_JPEG_BYTES:
         raise ValueError("JPEG frame must be 4 bytes to 8 MiB")
-    if not jpeg.startswith(b"\\xff\\xd8") or not jpeg.endswith(b"\\xff\\xd9"):
+    if not jpeg.startswith(bytes((0xFF, 0xD8))) or not jpeg.endswith(bytes((0xFF, 0xD9))):
         raise ValueError("Frame must contain a complete JPEG image")
     if type(seq) is not int or not 1 <= seq <= 0xFFFFFFFF:
         raise ValueError("Frame sequence must be a positive uint32")
