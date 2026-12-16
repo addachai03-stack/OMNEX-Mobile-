@@ -17,7 +17,7 @@ import httpx
 
 WORKER_ID = os.environ.get("OMNEX_WORKER_ID", "omnex-browser-worker")[:80]
 GATEWAY_URL = os.environ.get("OMNEX_GATEWAY_URL", "").rstrip("/")
-WORKER_TOKEN = os.environ.get("OMNEX_WORKER_TOKEN", "")
+WORKER_TOKEN = os.environ.get("OMNEX_WORKER_TOKEN", "").strip()
 RUN_ONCE = os.environ.get("OMNEX_WORKER_ONCE", "").strip().lower() in {"1", "true", "yes"}
 FREEFALL_BRAIN_URL = os.environ.get("OMNEX_FREEFALL_BRAIN_URL", "").strip()
 ALLOWED_HOSTS = {
@@ -27,6 +27,18 @@ ALLOWED_HOSTS = {
 }
 MAX_PAGE_TEXT = 12000
 TASK_PATTERN = re.compile(r"^open\s+(https://\S+)\s*$", re.IGNORECASE)
+
+
+def validate_worker_token(raw_token: str) -> str:
+    """Trim accidental outer whitespace and reject unsafe HTTP header values."""
+    if not isinstance(raw_token, str):
+        raise RuntimeError("OMNEX_WORKER_TOKEN must be text")
+    token = raw_token.strip()
+    if len(token) < 32:
+        raise RuntimeError("OMNEX_WORKER_TOKEN must be at least 32 characters")
+    if not token.isascii() or not token.isprintable() or any(char.isspace() for char in token):
+        raise RuntimeError("OMNEX_WORKER_TOKEN must contain printable ASCII characters without spaces or newlines")
+    return token
 
 
 def validate_url(raw_url: str) -> str:
@@ -133,12 +145,11 @@ async def _gateway_request(client: httpx.AsyncClient, method: str, path: str, **
 async def run_worker() -> None:
     if not GATEWAY_URL.startswith("https://"):
         raise RuntimeError("OMNEX_GATEWAY_URL must use HTTPS")
-    if len(WORKER_TOKEN) < 32:
-        raise RuntimeError("OMNEX_WORKER_TOKEN must be at least 32 characters")
+    worker_token = validate_worker_token(WORKER_TOKEN)
     if not ALLOWED_HOSTS:
         raise RuntimeError("Set OMNEX_BROWSER_ALLOWED_HOSTS to exact approved hostnames")
     headers = {
-        "Authorization": "Bearer " + WORKER_TOKEN,
+        "Authorization": "Bearer " + worker_token,
         "X-Omnex-Worker": WORKER_ID,
     }
     timeout = httpx.Timeout(15, connect=5)
