@@ -18,6 +18,7 @@ import httpx
 WORKER_ID = os.environ.get("OMNEX_WORKER_ID", "omnex-browser-worker")[:80]
 GATEWAY_URL = os.environ.get("OMNEX_GATEWAY_URL", "").rstrip("/")
 WORKER_TOKEN = os.environ.get("OMNEX_WORKER_TOKEN", "")
+RUN_ONCE = os.environ.get("OMNEX_WORKER_ONCE", "").strip().lower() in {"1", "true", "yes"}
 FREEFALL_BRAIN_URL = os.environ.get("OMNEX_FREEFALL_BRAIN_URL", "").strip()
 ALLOWED_HOSTS = {
     host.strip().lower().rstrip(".")
@@ -147,6 +148,8 @@ async def run_worker() -> None:
                 claim = await _gateway_request(client, "POST", "/internal/claim", json={})
                 task = claim.get("task") if claim else None
                 if not task:
+                    if RUN_ONCE:
+                        return
                     await asyncio.sleep(2)
                     continue
                 task_id = task["id"]
@@ -161,6 +164,8 @@ async def run_worker() -> None:
                             client, "POST", f"/internal/tasks/{task_id}/status",
                             json={"status": "stopped", "summary": "Stopped before browser navigation."},
                         )
+                        if RUN_ONCE:
+                            return
                         continue
                     url = parse_task(task["text"])
                     result, screenshot = await inspect_page(url)
@@ -190,6 +195,8 @@ async def run_worker() -> None:
                             client, "POST", f"/internal/tasks/{task_id}/status",
                             json={"status": "stopped", "summary": "Stop requested; browser result discarded."},
                         )
+                        if RUN_ONCE:
+                            return
                         continue
                     await _gateway_request(
                         client, "POST", f"/internal/tasks/{task_id}/status",
@@ -203,7 +210,11 @@ async def run_worker() -> None:
                         )
                     except Exception:
                         pass
+                if RUN_ONCE:
+                    return
             except (httpx.HTTPError, KeyError, ValueError):
+                if RUN_ONCE:
+                    raise
                 await asyncio.sleep(3)
 
 
