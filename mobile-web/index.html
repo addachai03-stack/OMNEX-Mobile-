@@ -4,8 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#090d18">
-  <meta name="description" content="OMNEX Mobile — a mobile control panel for the Freefall agent brain.">
+  <meta name="description" content="OMNEX Mobile — a private mobile control panel for your remote browser agent.">
   <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon.svg">
   <link rel="stylesheet" href="./styles.css">
   <title>OMNEX Mobile</title>
 </head>
@@ -20,7 +22,18 @@
       <div class="orb-wrap" aria-hidden="true"><div class="orb"><span></span></div></div>
       <p class="eyebrow">PERSONAL AI WORKSPACE</p>
       <h1>Ready when<br><em>you are.</em></h1>
-      <p class="muted">Connect to your secured OMNEX gateway to control a remote browser agent.</p>
+      <p class="muted">Your mobile command surface for a secured remote browser agent.</p>
+    </section>
+
+    <section id="installPanel" class="panel install-panel" aria-labelledby="installTitle">
+      <div class="panel-heading"><div><p class="eyebrow">YOUR HOME SCREEN</p><h2 id="installTitle">Install OMNEX</h2></div><span class="install-icon">＋</span></div>
+      <p id="installHelp" class="hint">Add OMNEX to your home screen for an app-like experience.</p>
+      <button id="installBtn" class="secondary install-button" hidden>Install OMNEX</button>
+      <details id="iosInstallHelp">
+        <summary>How to install on iPhone</summary>
+        <ol><li>Open this page in Safari.</li><li>Tap the Share button.</li><li>Choose <strong>Add to Home Screen</strong>.</li><li>Tap Add.</li></ol>
+      </details>
+      <p id="installStatus" class="install-status" role="status"></p>
     </section>
 
     <section class="panel" aria-labelledby="connectTitle">
@@ -28,16 +41,17 @@
       <label for="serverUrl">Gateway URL</label>
       <input id="serverUrl" type="url" inputmode="url" placeholder="https://your-secure-gateway.example" autocomplete="url">
       <label for="accessToken">Access token</label>
-      <input id="accessToken" type="password" placeholder="Paste gateway token" autocomplete="off">
+      <div class="token-field"><input id="accessToken" type="password" placeholder="Paste gateway token" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="toggleTokenBtn" class="reveal-button" type="button" aria-label="Show access token" aria-pressed="false">Show</button></div>
       <div class="button-row"><button id="connectBtn" class="primary">Connect securely</button><button id="disconnectBtn" class="secondary" disabled>Disconnect</button></div>
       <p id="connectionMessage" class="hint" role="status">No gateway configured. Nothing is being sent.</p>
+      <p class="security-note">Your access token stays in page memory only. It is not saved to browser storage.</p>
     </section>
 
     <section class="panel" aria-labelledby="taskTitle">
       <div class="panel-heading"><div><p class="eyebrow">COMMAND CENTER</p><h2 id="taskTitle">Give OMNEX a task</h2></div><span class="mode">DRY RUN</span></div>
       <textarea id="taskInput" rows="3" maxlength="2000" placeholder="Example: Open the public weather page and summarize the forecast…" disabled></textarea>
       <div class="button-row"><button id="runBtn" class="primary" disabled>Start task</button><button id="stopBtn" class="danger" disabled>Stop agent</button></div>
-      <p class="hint">New tasks start in dry-run mode. Actions that send, delete, purchase, pay, or enter credentials must require confirmation.</p>
+      <p class="hint">This build queues dry-run tasks only. It does not click, submit forms, make purchases, send messages, or enter credentials.</p>
     </section>
 
     <section class="panel" aria-labelledby="activityTitle">
@@ -45,7 +59,7 @@
       <div id="activityList" class="activity"><p class="empty">Connect a gateway to load real task activity.</p></div>
     </section>
 
-    <footer><span>OMNEX MOBILE · FOUNDATION BUILD</span><span>Powered by the Freefall project · MIT</span></footer>
+    <footer><span>OMNEX MOBILE · FOUNDATION BUILD</span><span>Remote browser control · Dry-run only</span></footer>
   </main>
   <script src="./app.js" defer></script>
 </body>
