@@ -206,8 +206,17 @@ async def preview_task(
                     for cmd in cmds:
                         if not isinstance(cmd, dict) or not isinstance(cmd.get("cmd_id"), str):
                             continue
-                        line = cmd.get("line", "")
+                        line = cmd.get("line")
                         mode = cmd.get("mode", "dry-run")
+                        if not isinstance(line, str) or not line.strip():
+                            replies.append({
+                                "cmd_id": cmd["cmd_id"],
+                                "ok": False,
+                                "at": time.monotonic(),
+                                "error": "bad_command",
+                            })
+                            result.errors.append("Blocked a malformed command")
+                            continue
                         if mode != "dry-run":
                             replies.append({
                                 "cmd_id": cmd["cmd_id"],
@@ -217,13 +226,12 @@ async def preview_task(
                             })
                             result.errors.append("Blocked a non-dry-run command")
                             continue
-                        if isinstance(line, str):
-                            result.commands.append(line[:1000])
+                        result.commands.append(line[:1000])
                         replies.append({
                             "cmd_id": cmd["cmd_id"],
                             "ok": True,
                             "at": time.monotonic(),
-                            "observed": {"via": "dry-run", "planned": [line[:1000]] if isinstance(line, str) else []},
+                            "observed": {"via": "dry-run", "planned": [line[:1000]]},
                         })
                     await _send_event(
                         ws,
