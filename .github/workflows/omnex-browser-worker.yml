@@ -15,7 +15,7 @@ concurrency:
 jobs:
   execute-one-task:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Check out OMNEX
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,6 +31,11 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check httpx==0.28.1 playwright==1.58.0 websockets==15.0.1
           python -m playwright install --with-deps chromium
+
+      - name: Test browser worker URL and task safety rules
+        env:
+          PYTHONPATH: mobile-gateway
+        run: python -m unittest discover -s mobile-gateway -p 'test_*.py' -v
 
       - name: Claim and process at most one read-only task
         env:
