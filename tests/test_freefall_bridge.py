@@ -40,16 +40,16 @@ class FreefallBridgeTests(unittest.TestCase):
             bridge.validate_brain_url("wss://brain.example.com/admin")
 
     def test_frame_header_matches_protocol_v1(self):
-        packet = bridge.encode_screen_frame(b"\\xff\\xd8jpeg\\xff\\xd9", seq=7, timestamp=12.5)
+        packet = bridge.encode_screen_frame(bytes((0xFF, 0xD8)) + b"jpeg" + bytes((0xFF, 0xD9)), seq=7, timestamp=12.5)
         kind, ts, seq = struct.unpack(">BdI", packet[:13])
         self.assertEqual((kind, ts, seq), (1, 12.5, 7))
-        self.assertEqual(packet[13:], b"\\xff\\xd8jpeg\\xff\\xd9")
+        self.assertEqual(packet[13:], bytes((0xFF, 0xD8)) + b"jpeg" + bytes((0xFF, 0xD9)))
 
     def test_invalid_frame_is_rejected(self):
         with self.assertRaises(ValueError):
             bridge.encode_screen_frame(b"")
         with self.assertRaises(ValueError):
-            bridge.encode_screen_frame(b"\\xff\\xd8jpeg\\xff\\xd9", seq=0)
+            bridge.encode_screen_frame(bytes((0xFF, 0xD8)) + b"jpeg" + bytes((0xFF, 0xD9)), seq=0)
         with self.assertRaises(ValueError):
             bridge.encode_screen_frame(b"not-a-jpeg")
 
