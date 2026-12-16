@@ -5,9 +5,7 @@ separate worker API. It stores tasks in SQLite so queued work survives a
 gateway restart.
 
 The gateway now includes a restricted Playwright browser worker. It is not yet a Freefall Brain adapter.
-The current build can authenticate clients, persist tasks, claim work, record
-worker status and propagate stop requests. Until a trusted executor is attached,
-tasks remain queued. The UI must not show queued work as completed.
+The worker can claim and process the restricted read-only page-inspection task. Other task types fail closed and are marked failed.
 
 ## Requirements
 
