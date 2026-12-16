@@ -119,7 +119,6 @@ async def preview_task(
         raise ValueError("Task text must contain 1–2000 characters")
     if type(width) is not int or type(height) is not int or not (1 <= width <= 8192 and 1 <= height <= 8192):
         raise ValueError("Frame dimensions are invalid")
-    frame_ts = time.monotonic()
     result = PreviewResult()
     deadline = time.monotonic() + max(5.0, min(float(timeout_s), 120.0))
 
