@@ -12,7 +12,7 @@ This directory is the first mobile web client scaffold for the OMNEX fork. It is
 
 ## Required gateway contract
 
-The mobile UI expects a separate HTTPS gateway. The gateway is **not implemented yet**.
+The separate HTTPS gateway is implemented in `mobile-gateway/`. The restricted browser worker is an optional separate process.
 
 - `GET /api/v1/health` → `{ "status": "ok" }`
 - `GET /api/v1/tasks` → `{ "tasks": [...] }`
@@ -27,4 +27,4 @@ On iPhone/iOS, this PWA can control a **remote browser session** through the gat
 
 ## Next implementation step
 
-Build and test the authenticated gateway and remote-browser executor before enabling task submission. Keep Freefall's safety gate, confirmation prompts for irreversible actions, stop path, password-field protections, and provider-data disclosure.
+The current worker only accepts `open https://...` on an explicit host allowlist and reads page text. The Freefall Brain browser-client bridge, live confirmations, and general computer-use workflow remain pending.
