@@ -19,7 +19,7 @@ The separate HTTPS gateway is implemented in `mobile-gateway/`. The restricted b
 - `POST /api/v1/tasks` with `{ "text": "...", "mode": "dry-run" }` → `{ "task_id": "..." }`
 - `POST /api/v1/stop` → `204` or a JSON acknowledgement
 
-The gateway must authenticate every request, enforce per-user authorization and rate limits, validate input, and translate requests to the Freefall brain through a private server-side connection. Never expose provider API keys, the Freefall owner token, or an unrestricted brain socket to browser JavaScript.
+The gateway authenticates requests with a bearer token and validates task input. It currently queues tasks for the restricted browser worker; the Freefall Brain adapter is not yet connected. Never expose provider API keys, the Freefall owner token, or an unrestricted brain socket to browser JavaScript.
 
 ## Platform boundary
 
