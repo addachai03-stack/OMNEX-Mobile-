@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import json
+import math
 import struct
 import time
 import uuid
@@ -98,8 +99,8 @@ def encode_screen_frame(jpeg: bytes, seq: int = 1, timestamp: float | None = Non
     if type(seq) is not int or not 1 <= seq <= 0xFFFFFFFF:
         raise ValueError("Frame sequence must be a positive uint32")
     ts = time.monotonic() if timestamp is None else timestamp
-    if not isinstance(ts, (int, float)) or ts < 0:
-        raise ValueError("Frame timestamp must be non-negative")
+    if isinstance(ts, bool) or not isinstance(ts, (int, float)) or not math.isfinite(ts) or ts < 0:
+        raise ValueError("Frame timestamp must be finite and non-negative")
     return _MEDIA_HEADER.pack(1, float(ts), seq) + jpeg
 
 
@@ -239,6 +240,16 @@ async def preview_task(
                         {"results": replies},
                         result.session_id,
                     )
+                elif kind == "confirm.request":
+                    confirm_id = data.get("confirm_id")
+                    if isinstance(confirm_id, str) and confirm_id:
+                        await _send_event(
+                            ws,
+                            "confirm.reply",
+                            {"confirm_id": confirm_id, "approved": False},
+                            result.session_id,
+                        )
+                    result.errors.append("Denied a confirmation request in dry-run preview")
                 elif kind == "say":
                     text = data.get("text")
                     if isinstance(text, str):
