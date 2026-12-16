@@ -1,0 +1,2 @@
+# Install after installing the main Freefall project dependencies.
+playwright==1.58.0

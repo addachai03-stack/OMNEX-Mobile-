@@ -1,0 +1,211 @@
+"""Restricted remote-browser worker for OMNEX Mobile.
+
+This first executor deliberately supports only an explicit "open https://..."
+read-only task. It does not interpret arbitrary natural-language instructions,
+click buttons, submit forms, download files, or access local browser profiles.
+"""
+from __future__ import annotations
+
+import asyncio
+import ipaddress
+import os
+import re
+import socket
+from urllib.parse import urlsplit
+
+import httpx
+
+WORKER_ID = os.environ.get("OMNEX_WORKER_ID", "omnex-browser-worker")[:80]
+GATEWAY_URL = os.environ.get("OMNEX_GATEWAY_URL", "").rstrip("/")
+WORKER_TOKEN = os.environ.get("OMNEX_WORKER_TOKEN", "")
+FREEFALL_BRAIN_URL = os.environ.get("OMNEX_FREEFALL_BRAIN_URL", "").strip()
+ALLOWED_HOSTS = {
+    host.strip().lower().rstrip(".")
+    for host in os.environ.get("OMNEX_BROWSER_ALLOWED_HOSTS", "").split(",")
+    if host.strip()
+}
+MAX_PAGE_TEXT = 12000
+TASK_PATTERN = re.compile(r"^open\s+(https://\S+)\s*$", re.IGNORECASE)
+
+
+def validate_url(raw_url: str) -> str:
+    """Accept HTTPS URLs only on an explicit host allowlist and public DNS."""
+    if not isinstance(raw_url, str) or len(raw_url) > 2048:
+        raise ValueError("URL is missing or too long")
+    parts = urlsplit(raw_url)
+    if parts.scheme.lower() != "https" or not parts.hostname:
+        raise ValueError("Only HTTPS URLs are supported")
+    if parts.username or parts.password or parts.port not in (None, 443):
+        raise ValueError("URL credentials and non-standard ports are blocked")
+    host = parts.hostname.lower().rstrip(".")
+    if not ALLOWED_HOSTS or host not in ALLOWED_HOSTS:
+        raise ValueError("This host is not on OMNEX_BROWSER_ALLOWED_HOSTS")
+    try:
+        addresses = {ipaddress.ip_address(host)}
+    except ValueError:
+        try:
+            records = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+        except OSError as exc:
+            raise ValueError("Host DNS lookup failed") from exc
+        addresses = {ipaddress.ip_address(record[4][0]) for record in records}
+    if not addresses or any(
+        not address.is_global
+        or address.is_private
+        or address.is_loopback
+        or address.is_link_local
+        or address.is_multicast
+        or address.is_reserved
+        for address in addresses
+    ):
+        raise ValueError("Private, local, or reserved network destinations are blocked")
+    return raw_url
+
+
+def parse_task(text: str) -> str:
+    match = TASK_PATTERN.fullmatch(text.strip()) if isinstance(text, str) else None
+    if not match:
+        raise ValueError('This worker currently accepts only: open https://your-allowed-host/path')
+    return validate_url(match.group(1))
+
+
+async def _public_request(route, request, allowed_hosts):
+    """Block non-HTTPS, non-allowlisted and non-public destinations per request."""
+    try:
+        parts = urlsplit(request.url)
+        host = (parts.hostname or "").lower().rstrip(".")
+        if parts.scheme != "https" or parts.username or parts.password or parts.port not in (None, 443) or host not in allowed_hosts:
+            await route.abort()
+            return
+        try:
+            addresses = {ipaddress.ip_address(host)}
+        except ValueError:
+            records = await asyncio.to_thread(socket.getaddrinfo, host, 443, type=socket.SOCK_STREAM)
+            addresses = {ipaddress.ip_address(record[4][0]) for record in records}
+        if not addresses or any(not address.is_global for address in addresses):
+            await route.abort()
+            return
+        await route.continue_()
+    except Exception:
+        await route.abort()
+
+
+async def inspect_page(url: str) -> tuple[str, bytes]:
+    """Open a page in an ephemeral isolated context; return bounded text and a JPEG frame."""
+    from playwright.async_api import async_playwright
+
+    allowed = set(ALLOWED_HOSTS)
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(headless=True, args=["--no-sandbox"])
+        try:
+            context = await browser.new_context(
+                accept_downloads=False,
+                service_workers="block",
+                java_script_enabled=True,
+                ignore_https_errors=False,
+            )
+            page = await context.new_page()
+            page.set_default_navigation_timeout(20000)
+            page.set_default_timeout(8000)
+            await page.route("**/*", lambda route, request: _public_request(route, request, allowed))
+            response = await page.goto(url, wait_until="domcontentloaded")
+            final_url = validate_url(page.url)
+            title = (await page.title())[:300]
+            text = (await page.locator("body").inner_text(timeout=5000))[:MAX_PAGE_TEXT]
+            status = response.status if response else "unknown"
+            screenshot = await page.screenshot(type="jpeg", quality=65, full_page=False)
+            summary = (
+                f"Verified page load (HTTP {status})\n"
+                f"URL: {final_url}\nTitle: {title or '(no title)'}\n\n"
+                f"Visible text (truncated to {MAX_PAGE_TEXT} chars):\n{text}"
+            )
+            return summary, screenshot
+        finally:
+            await browser.close()
+
+
+async def _gateway_request(client: httpx.AsyncClient, method: str, path: str, **kwargs):
+    response = await client.request(method, GATEWAY_URL + path, **kwargs)
+    response.raise_for_status()
+    return response.json() if response.content else None
+
+
+async def run_worker() -> None:
+    if not GATEWAY_URL.startswith("https://"):
+        raise RuntimeError("OMNEX_GATEWAY_URL must use HTTPS")
+    if len(WORKER_TOKEN) < 32:
+        raise RuntimeError("OMNEX_WORKER_TOKEN must be at least 32 characters")
+    if not ALLOWED_HOSTS:
+        raise RuntimeError("Set OMNEX_BROWSER_ALLOWED_HOSTS to exact approved hostnames")
+    headers = {
+        "Authorization": "Bearer " + WORKER_TOKEN,
+        "X-Omnex-Worker": WORKER_ID,
+    }
+    timeout = httpx.Timeout(15, connect=5)
+    async with httpx.AsyncClient(headers=headers, timeout=timeout) as client:
+        while True:
+            try:
+                claim = await _gateway_request(client, "POST", "/internal/claim", json={})
+                task = claim.get("task") if claim else None
+                if not task:
+                    await asyncio.sleep(2)
+                    continue
+                task_id = task["id"]
+                try:
+                    await _gateway_request(
+                        client, "POST", f"/internal/tasks/{task_id}/status",
+                        json={"status": "running", "summary": "Validating a read-only browser request."},
+                    )
+                    current = await _gateway_request(client, "GET", f"/internal/tasks/{task_id}")
+                    if current["task"].get("stop_requested"):
+                        await _gateway_request(
+                            client, "POST", f"/internal/tasks/{task_id}/status",
+                            json={"status": "stopped", "summary": "Stopped before browser navigation."},
+                        )
+                        continue
+                    url = parse_task(task["text"])
+                    result, screenshot = await inspect_page(url)
+                    if FREEFALL_BRAIN_URL:
+                        try:
+                            from freefall_bridge import preview_task
+
+                            prompt = (
+                                "Analyze the current browser screenshot. Summarize the page and identify "
+                                "useful next steps for this request: " + task["text"] +
+                                ". This client is dry-run only; do not claim any action was performed."
+                            )
+                            preview = await preview_task(FREEFALL_BRAIN_URL, prompt, screenshot)
+                            details = preview.spoken[-2:] + ([preview.task_summary] if preview.task_summary else [])
+                            plan_lines = preview.commands[:8]
+                            result += "\n\nFreefall Brain dry-run preview (no actions executed):\n"
+                            result += "\n".join(details)[:700]
+                            if plan_lines:
+                                result += "\nPlanned command lines (not executed):\n" + "\n".join(plan_lines)[:500]
+                            if preview.errors:
+                                result += "\nBrain notices: " + "; ".join(preview.errors[:2])[:300]
+                        except Exception as exc:
+                            result += f"\n\nFreefall Brain preview unavailable: {type(exc).__name__}."
+                    current = await _gateway_request(client, "GET", f"/internal/tasks/{task_id}")
+                    if current["task"].get("stop_requested"):
+                        await _gateway_request(
+                            client, "POST", f"/internal/tasks/{task_id}/status",
+                            json={"status": "stopped", "summary": "Stop requested; browser result discarded."},
+                        )
+                        continue
+                    await _gateway_request(
+                        client, "POST", f"/internal/tasks/{task_id}/status",
+                        json={"status": "completed", "summary": result[:1000], "verified": True},
+                    )
+                except Exception as exc:
+                    try:
+                        await _gateway_request(
+                            client, "POST", f"/internal/tasks/{task_id}/status",
+                            json={"status": "failed", "summary": f"{type(exc).__name__}: {str(exc)[:400]}"},
+                        )
+                    except Exception:
+                        pass
+            except (httpx.HTTPError, KeyError, ValueError):
+                await asyncio.sleep(3)
+
+
+if __name__ == "__main__":
+    asyncio.run(run_worker())

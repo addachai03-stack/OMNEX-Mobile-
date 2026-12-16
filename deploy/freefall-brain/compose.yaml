@@ -1,0 +1,23 @@
+services:
+  freefall-brain:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: omnex-freefall-brain:0.1
+    restart: unless-stopped
+    init: true
+    environment:
+      FREEFALL_PROVIDER: ${FREEFALL_PROVIDER:-openrouter:google/gemini-3.1-flash-lite}
+      FREEFALL_DECIDER: ${FREEFALL_DECIDER:-local}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    ports:
+      - "127.0.0.1:8765:8765"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 2g

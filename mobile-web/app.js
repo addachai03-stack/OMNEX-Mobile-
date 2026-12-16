@@ -1,0 +1,142 @@
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const state = { baseUrl: "", token: "", connected: false, refreshing: false, installPrompt: null };
+  const badge = $("connectionBadge");
+  const message = $("connectionMessage");
+  const setConnected = (yes, text) => {
+    state.connected = yes;
+    badge.textContent = yes ? "CONNECTED" : "OFFLINE";
+    badge.className = "badge " + (yes ? "online" : "offline");
+    message.textContent = text;
+    ["taskInput","runBtn","stopBtn","refreshBtn","disconnectBtn"].forEach(id => $(id).disabled = !yes);
+    $("connectBtn").disabled = false;
+  };
+  const api = async (path, options = {}) => {
+    const response = await fetch(state.baseUrl + path, {
+      ...options,
+      headers: { "Authorization": "Bearer " + state.token, "Content-Type": "application/json", ...(options.headers || {}) },
+      cache: "no-store"
+    });
+    if (!response.ok) throw new Error("Gateway returned HTTP " + response.status);
+    return response.status === 204 ? null : response.json();
+  };
+  const refreshTasks = async () => {
+    if (!state.connected || state.refreshing) return;
+    state.refreshing = true;
+    try { const data = await api("/api/v1/tasks"); renderTasks(data.tasks); }
+    catch (error) { clearCredentials(); setConnected(false, error.message + " Access token cleared."); }
+    finally { state.refreshing = false; }
+  };
+  const clearCredentials = () => {
+    state.token = ""; state.baseUrl = "";
+    $("accessToken").value = "";
+  };
+  const renderTasks = (items) => {
+    const root = $("activityList");
+    root.replaceChildren();
+    if (!Array.isArray(items) || !items.length) {
+      const p = document.createElement("p"); p.className = "empty"; p.textContent = "No tasks returned by the gateway."; root.append(p); return;
+    }
+    items.forEach(item => {
+      const row = document.createElement("article"); row.className = "task";
+      const title = document.createElement("strong"); title.textContent = item.title || item.text || ("Task " + (item.id ?? ""));
+      const meta = document.createElement("small"); meta.textContent = [item.status || "unknown", item.updated_at || ""].filter(Boolean).join(" · ");
+      row.append(title, meta);
+      if (item.summary) { const p = document.createElement("p"); p.textContent = item.summary; row.append(p); }
+      root.append(row);
+    });
+  };
+
+  $("connectBtn").addEventListener("click", async () => {
+    const url = $("serverUrl").value.trim().replace(/\/$/, "");
+    const token = $("accessToken").value.trim();
+    if (!/^https:\/\//i.test(url) || !token) { setConnected(false, "Enter an HTTPS gateway URL and access token."); return; }
+    state.baseUrl = url; state.token = token;
+    $("connectBtn").disabled = true; message.textContent = "Checking secure gateway…";
+    try {
+      const health = await api("/api/v1/health");
+      if (!health || health.status !== "ok") throw new Error("Gateway health check was not successful.");
+      const data = await api("/api/v1/tasks");
+      setConnected(true, "Secure gateway verified. Live task data loaded.");
+      renderTasks(data.tasks);
+    } catch (error) {
+      clearCredentials();
+      setConnected(false, error.message + " Access token cleared. Check the gateway setup.");
+    }
+  });
+  $("disconnectBtn").addEventListener("click", () => {
+    clearCredentials(); renderTasks([]);
+    setConnected(false, "Disconnected. Access token cleared from page memory.");
+  });
+  $("toggleTokenBtn").addEventListener("click", () => {
+    const input = $("accessToken");
+    const reveal = input.type === "password";
+    input.type = reveal ? "text" : "password";
+    $("toggleTokenBtn").textContent = reveal ? "Hide" : "Show";
+    $("toggleTokenBtn").setAttribute("aria-label", reveal ? "Hide access token" : "Show access token");
+    $("toggleTokenBtn").setAttribute("aria-pressed", String(reveal));
+  });
+  $("refreshBtn").addEventListener("click", refreshTasks);
+  window.setInterval(refreshTasks, 5000);
+  $("runBtn").addEventListener("click", async () => {
+    const text = $("taskInput").value.trim();
+    if (!text) { message.textContent = "Enter a task first."; return; }
+    $("runBtn").disabled = true;
+    try {
+      const result = await api("/api/v1/tasks", { method: "POST", body: JSON.stringify({ text, mode: "dry-run" }) });
+      if (!result || !result.task_id) throw new Error("Gateway did not return a task_id.");
+      $("taskInput").value = "";
+      message.textContent = "Dry-run task submitted. Waiting for gateway updates.";
+      await refreshTasks();
+    } catch (error) { message.textContent = error.message; }
+    finally { $("runBtn").disabled = !state.connected; }
+  });
+  $("stopBtn").addEventListener("click", async () => {
+    if (!state.connected || !window.confirm("Stop the active OMNEX task?")) return;
+    $("stopBtn").disabled = true;
+    try { await api("/api/v1/stop", { method: "POST", body: "{}" }); message.textContent = "Stop request accepted by gateway."; }
+    catch (error) { message.textContent = error.message; }
+    finally { $("stopBtn").disabled = !state.connected; }
+  });
+
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
+  const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  if (isStandalone) {
+    $("installPanel").classList.add("installed");
+    $("installTitle").textContent = "OMNEX is installed";
+    $("installHelp").textContent = "Open OMNEX from your home screen for the standalone app experience.";
+    $("iosInstallHelp").hidden = true;
+  } else if (isIOS) {
+    $("iosInstallHelp").open = true;
+    $("installHelp").textContent = "On iPhone, install from Safari using the Share menu. Other iOS browsers may not offer Add to Home Screen.";
+    $("installStatus").textContent = "Tip: use Safari, not an in-app browser.";
+  } else {
+    $("installHelp").textContent = "Install OMNEX on a supported browser for a standalone app experience.";
+    $("iosInstallHelp").hidden = true;
+  }
+  window.addEventListener("beforeinstallprompt", event => {
+    event.preventDefault();
+    state.installPrompt = event;
+    $("installBtn").hidden = false;
+  });
+  $("installBtn").addEventListener("click", async () => {
+    if (!state.installPrompt) return;
+    state.installPrompt.prompt();
+    const choice = await state.installPrompt.userChoice;
+    $("installStatus").textContent = choice.outcome === "accepted" ? "Install started." : "Install dismissed.";
+    state.installPrompt = null;
+    $("installBtn").hidden = true;
+  });
+  window.addEventListener("appinstalled", () => {
+    $("installPanel").classList.add("installed");
+    $("installTitle").textContent = "OMNEX is installed";
+    $("installHelp").textContent = "Open OMNEX from your home screen.";
+    $("installBtn").hidden = true;
+    $("iosInstallHelp").hidden = true;
+  });
+
+  if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {
+    $("installStatus").textContent = "Offline app caching could not be enabled in this browser.";
+  }));
+  setConnected(false, "No gateway configured. Nothing is being sent.");
+})();
