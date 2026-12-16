@@ -6,7 +6,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
-WORKDIR /opt/freefall
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \\\n    && rm -rf /var/lib/apt/lists/*\n\nWORKDIR /opt/freefall
 
 RUN pip install --no-cache-dir \
     "git+https://github.com/walidboulanouar/freefall.git@4ddb9ab5ba59b7576f63ae4d8a7423344bd25bee"
