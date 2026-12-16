@@ -58,7 +58,10 @@
       const health = await api("/api/v1/health");
       if (!health || health.status !== "ok") throw new Error("Gateway health check was not successful.");
       const data = await api("/api/v1/tasks");
-      setConnected(true, "Secure gateway verified. Live task data loaded.");
+      const executorText = health.executor === "scheduled_read_only"
+        ? "Scheduled browser worker configured: read-only, one task per run."
+        : "Gateway connected; remote browser worker is not attached.";
+      setConnected(true, "Secure gateway verified. " + executorText + " Live task data loaded.");
       renderTasks(data.tasks);
     } catch (error) {
       clearCredentials();
