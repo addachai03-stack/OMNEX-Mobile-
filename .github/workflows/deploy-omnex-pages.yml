@@ -3,7 +3,7 @@ name: Deploy OMNEX Mobile PWA
 on:
   push:
     branches:
-      - omnex/mobile-pwa-foundation
+      - main
     paths:
       - "mobile-web/**"
       - ".github/workflows/deploy-omnex-pages.yml"
