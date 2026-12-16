@@ -168,6 +168,9 @@ async def preview_task(
                     raise FreefallBridgeError((event.get("data") or {}).get("message", "Freefall session error"))
 
             seq = 1
+            # Freefall's receiver attaches frame metadata to an already
+            # received JPEG, so the binary frame must arrive first.
+            await ws.send(encode_screen_frame(jpeg, seq=seq, timestamp=frame_ts))
             await _send_event(
                 ws,
                 "media.frame.meta",
@@ -181,7 +184,6 @@ async def preview_task(
                 },
                 result.session_id,
             )
-            await ws.send(encode_screen_frame(jpeg, seq=seq, timestamp=frame_ts))
             await _send_event(ws, "input.text.append", {"text": task_text}, result.session_id)
 
             while True:
