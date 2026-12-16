@@ -51,6 +51,8 @@ class FreefallBridgeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             bridge.encode_screen_frame(bytes((0xFF, 0xD8)) + b"jpeg" + bytes((0xFF, 0xD9)), seq=0)
         with self.assertRaises(ValueError):
+            bridge.encode_screen_frame(bytes((0xFF, 0xD8)) + b"jpeg" + bytes((0xFF, 0xD9)), timestamp=float("nan"))
+        with self.assertRaises(ValueError):
             bridge.encode_screen_frame(b"not-a-jpeg")
 
 
