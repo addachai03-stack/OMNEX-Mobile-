@@ -64,10 +64,8 @@
     state.token = ""; state.baseUrl = ""; $("accessToken").value = "";
     renderTasks([]); setConnected(false, "Disconnected. Access token cleared from memory.");
   });
-  $("refreshBtn").addEventListener("click", async () => {
-    try { const data = await api("/api/v1/tasks"); renderTasks(data.tasks); }
-    catch (error) { setConnected(false, error.message); state.token = ""; }
-  });
+  $("refreshBtn").addEventListener("click", refreshTasks);
+  window.setInterval(refreshTasks, 5000);
   $("runBtn").addEventListener("click", async () => {
     const text = $("taskInput").value.trim();
     if (!text) { message.textContent = "Enter a task first."; return; }
@@ -76,7 +74,7 @@
       const result = await api("/api/v1/tasks", { method: "POST", body: JSON.stringify({ text, mode: "dry-run" }) });
       if (!result || !result.task_id) throw new Error("Gateway did not return a task_id.");
       $("taskInput").value = "";
-      message.textContent = "Task submitted. Refresh activity to check its status.";
+      message.textContent = "Task submitted. Watching activity for updates.";
       const data = await api("/api/v1/tasks"); renderTasks(data.tasks);
     } catch (error) { message.textContent = error.message; }
     finally { $("runBtn").disabled = !state.connected; }
