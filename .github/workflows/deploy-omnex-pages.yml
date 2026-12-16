@@ -24,9 +24,24 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Validate PWA files
+        run: |
+          set -eu
+          test -s mobile-web/index.html
+          test -s mobile-web/app.js
+          test -s mobile-web/styles.css
+          test -s mobile-web/manifest.webmanifest
+          test -s mobile-web/sw.js
+          test -s mobile-web/icon.svg
+          test -f mobile-web/.nojekyll
+          grep -q 'app.js' mobile-web/index.html
+          grep -q 'manifest.webmanifest' mobile-web/index.html
+          echo "OMNEX PWA files and entry-point references are present."
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
