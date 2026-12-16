@@ -8,7 +8,7 @@
     badge.textContent = yes ? "CONNECTED" : "OFFLINE";
     badge.className = "badge " + (yes ? "online" : "offline");
     message.textContent = text;
-    ["taskInput","runBtn","refreshBtn","disconnectBtn"].forEach(id => $(id).disabled = !yes);
+    ["taskInput","runBtn","stopBtn","refreshBtn","disconnectBtn"].forEach(id => $(id).disabled = !yes);
     $("connectBtn").disabled = false;
   };
   const api = async (path, options = {}) => {
