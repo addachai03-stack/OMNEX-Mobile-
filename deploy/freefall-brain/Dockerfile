@@ -6,13 +6,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
-RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \\\n    && rm -rf /var/lib/apt/lists/*\n\nWORKDIR /opt/freefall
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 
-RUN pip install --no-cache-dir \
-    "git+https://github.com/walidboulanouar/freefall.git@4ddb9ab5ba59b7576f63ae4d8a7423344bd25bee"
+WORKDIR /opt/freefall
+
+RUN pip install --no-cache-dir "git+https://github.com/walidboulanouar/freefall.git@4ddb9ab5ba59b7576f63ae4d8a7423344bd25bee"
 
 # Brain server only; no native macOS app or desktop executor.
 USER 10001:10001
 EXPOSE 8765
 
-CMD ["sh", "-lc", "exec freefall serve --host 0.0.0.0 --port 8765 --provider \"$${FREEFALL_PROVIDER}\" --decider \"$${FREEFALL_DECIDER}\""]
+CMD ["sh", "-lc", "exec freefall serve --host 0.0.0.0 --port 8765 --provider \"$FREEFALL_PROVIDER\" --decider \"$FREEFALL_DECIDER\""]
