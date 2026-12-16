@@ -4,8 +4,10 @@ This service provides the authenticated HTTPS API used by `mobile-web/` and a
 separate worker API. It stores tasks in SQLite so queued work survives a
 gateway restart.
 
-The gateway now includes a restricted Playwright browser worker. It is not yet a Freefall Brain adapter.
-The worker can claim and process the restricted read-only page-inspection task. Other task types fail closed and are marked failed.
+The gateway includes a restricted Playwright browser worker and a separate
+Freefall protocol-v1 dry-run bridge module. The bridge can open a Freefall
+session, send a JPEG frame and task, and collect planned commands without
+executing them. It is not yet wired into the worker queue.
 
 ## Requirements
 
@@ -82,6 +84,12 @@ python mobile-gateway/worker.py
 Use a container with outbound network policy matching the host allowlist.
 Application DNS checks alone are not a complete SSRF boundary.
 
-**Still pending:** a reviewed browser-client bridge to Freefall's Brain
-WebSocket protocol. Until that is implemented, this is a restricted
-read-only browser executor, not a general computer-use agent.
+**Freefall bridge status:** `freefall_bridge.py` implements the narrow v1
+WebSocket handshake, JPEG media framing, task input and dry-run command
+acknowledgements. It is not yet integrated into `worker.py`, and no remote
+Brain connection has been tested. It records plans only; it never executes
+browser actions.
+
+A remotely hosted Brain must be reached over WSS inside a private network or
+VPN. Do not expose the unauthenticated Freefall session endpoint directly to
+the public internet. The bridge does not send provider keys or owner tokens.
