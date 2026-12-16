@@ -1,30 +1,37 @@
-# OMNEX Mobile PWA foundation
+# OMNEX Mobile PWA
 
-This directory is the first mobile web client scaffold for the OMNEX fork. It is a phone-first installable PWA shell, not a working agent by itself.
+Phone-first installable PWA shell for the OMNEX remote browser gateway.
 
-## Current state
+## iPhone install
+1. Open the deployed HTTPS page in Safari.
+2. Tap Share.
+3. Choose **Add to Home Screen**.
+4. Tap Add, then launch OMNEX from the home screen.
 
-- Responsive OMNEX interface, PWA manifest and shell-only service worker.
-- Gateway URL and bearer token are entered by the user. The token is held in page memory only and cleared on disconnect or failed connection.
-- No demo tasks or fake success states are generated.
-- Tasks start in `dry-run` mode.
-- The service worker never caches `/api/` responses.
+iOS does not expose the Android-style `beforeinstallprompt` event. The app therefore shows the Safari install steps directly.
 
-## Required gateway contract
+## Android install
+On supported browsers, use the **Install OMNEX** prompt when it appears. Otherwise use the browser menu and choose Install app / Add to Home screen.
 
-The separate HTTPS gateway is implemented in `mobile-gateway/`. The restricted browser worker is an optional separate process.
+## Current behavior
+- Offline-cached app shell; API responses are never cached.
+- No third-party font request; uses system fonts for offline reliability.
+- Gateway URL and bearer token are entered by the user. The token stays in page memory only and is cleared on disconnect or failed connection.
+- No fake tasks or simulated success states.
+- Tasks start in `dry-run` mode only.
+- The service worker caches only same-origin static app files.
 
+## Gateway contract
+The separate HTTPS gateway in `mobile-gateway/` provides:
 - `GET /api/v1/health` → `{ "status": "ok" }`
 - `GET /api/v1/tasks` → `{ "tasks": [...] }`
 - `POST /api/v1/tasks` with `{ "text": "...", "mode": "dry-run" }` → `{ "task_id": "..." }`
-- `POST /api/v1/stop` → `204` or a JSON acknowledgement
+- `POST /api/v1/stop` → `204` or JSON acknowledgement
 
-The gateway authenticates requests with a bearer token and validates task input. It currently queues tasks for the restricted browser worker; the Freefall Brain adapter is not yet connected. Never expose provider API keys, the Freefall owner token, or an unrestricted brain socket to browser JavaScript.
+Never expose provider API keys, the Freefall owner token, or an unrestricted Brain socket to browser JavaScript.
 
 ## Platform boundary
+On iPhone/iOS, this PWA can control a remote browser session through the gateway. It cannot capture other iOS apps or globally inject taps and keyboard input into iOS. Android native accessibility control is a separate future client and requires explicit Android permissions.
 
-On iPhone/iOS, this PWA can control a **remote browser session** through the gateway. It cannot capture other iOS apps or globally inject taps and keyboard input into iOS. Android native accessibility control is a separate future client and requires explicit Android permissions.
-
-## Next implementation step
-
-The current worker only accepts `open https://...` on an explicit host allowlist and reads page text. The Freefall Brain browser-client bridge, live confirmations, and general computer-use workflow remain pending.
+## Not yet live
+The PWA shell is not itself an always-on agent. A reachable HTTPS gateway, private worker, and verified Freefall Brain connection are still required for remote agent operation. This repository change does not deploy hosting or create provider credentials.
