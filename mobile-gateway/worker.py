@@ -73,7 +73,7 @@ async def _public_request(route, request, allowed_hosts):
     try:
         parts = urlsplit(request.url)
         host = (parts.hostname or "").lower().rstrip(".")
-        if parts.scheme != "https" or host not in allowed_hosts:
+        if parts.scheme != "https" or parts.username or parts.password or parts.port not in (None, 443) or host not in allowed_hosts:
             await route.abort()
             return
         try:
