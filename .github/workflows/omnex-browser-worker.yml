@@ -64,5 +64,6 @@ jobs:
           OMNEX_WORKER_TOKEN: ${{ secrets.OMNEX_WORKER_TOKEN }}
           OMNEX_BROWSER_ALLOWED_HOSTS: ${{ vars.OMNEX_BROWSER_ALLOWED_HOSTS || 'example.com,www.example.com' }}
           OMNEX_WORKER_ONCE: "1"
+          OMNEX_WORKER_ID: gha-${{ github.run_id }}
           OMNEX_FREEFALL_BRAIN_URL: ${{ secrets.OMNEX_FREEFALL_BRAIN_URL }}
         run: python mobile-gateway/worker.py
