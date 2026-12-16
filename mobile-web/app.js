@@ -1,6 +1,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const state = { baseUrl: "", token: "", connected: false, refreshing: false, installPrompt: null };
+  $("serverUrl").value = "https://omnex-mobile-gateway.addachai03.workers.dev";
   const badge = $("connectionBadge");
   const message = $("connectionMessage");
   const setConnected = (yes, text) => {
