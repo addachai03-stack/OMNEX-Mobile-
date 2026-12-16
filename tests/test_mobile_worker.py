@@ -1,6 +1,5 @@
 """Unit tests for the restricted remote-browser worker."""
 import importlib.util
-import ipaddress
 import unittest
 from pathlib import Path
 from unittest.mock import patch
