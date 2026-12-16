@@ -63,7 +63,7 @@ class ParseTaskTests(unittest.TestCase):
             self.assertEqual(parse_task("open https://example.com/"), "https://example.com/")
 
     def test_rejects_free_form_actions(self):
-        with self.assertRaisesRegex(ValueError, "only accepts"):
+        with self.assertRaisesRegex(ValueError, "accepts only"):
             parse_task("Open my email and send a message")
 
     def test_rejects_extra_command_text(self):
