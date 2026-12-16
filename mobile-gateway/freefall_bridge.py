@@ -168,23 +168,29 @@ async def preview_task(
                 if event.get("type") == "error":
                     raise FreefallBridgeError((event.get("data") or {}).get("message", "Freefall session error"))
 
-            seq = 1
-            # Freefall's receiver attaches frame metadata to an already
-            # received JPEG, so the binary frame must arrive first.
-            await ws.send(encode_screen_frame(jpeg, seq=seq, timestamp=frame_ts))
-            await _send_event(
-                ws,
-                "media.frame.meta",
-                {
-                    "seq": seq,
-                    "width": width,
-                    "height": height,
-                    "display": 0,
-                    "scale": 1,
-                    "captured": frame_ts,
-                },
-                result.session_id,
-            )
+            seq = 0
+
+            async def send_frame() -> None:
+                nonlocal seq
+                seq += 1
+                captured = time.monotonic()
+                # Freefall attaches metadata to an already received JPEG.
+                await ws.send(encode_screen_frame(jpeg, seq=seq, timestamp=captured))
+                await _send_event(
+                    ws,
+                    "media.frame.meta",
+                    {
+                        "seq": seq,
+                        "width": width,
+                        "height": height,
+                        "display": 0,
+                        "scale": 1,
+                        "captured": captured,
+                    },
+                    result.session_id,
+                )
+
+            await send_frame()
             await _send_event(ws, "input.text.append", {"text": task_text}, result.session_id)
 
             while True:
@@ -234,6 +240,10 @@ async def preview_task(
                             "at": time.monotonic(),
                             "observed": {"via": "dry-run", "planned": [line[:1000]]},
                         })
+                    # A dry-run command is never executed, so the page
+                    # remains visually unchanged. Send a fresh frame before
+                    # acknowledging it so the Brain can continue its next turn.
+                    await send_frame()
                     await _send_event(
                         ws,
                         "computer.command.results",
