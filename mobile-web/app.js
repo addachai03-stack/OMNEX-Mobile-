@@ -1,6 +1,6 @@
 (() => {
   const $ = (id) => document.getElementById(id);
-  const state = { baseUrl: "", token: "", connected: false, tasks: [], refreshing: false };
+  const state = { baseUrl: "", token: "", connected: false, refreshing: false, installPrompt: null };
   const badge = $("connectionBadge");
   const message = $("connectionMessage");
   const setConnected = (yes, text) => {
@@ -24,8 +24,12 @@
     if (!state.connected || state.refreshing) return;
     state.refreshing = true;
     try { const data = await api("/api/v1/tasks"); renderTasks(data.tasks); }
-    catch (error) { state.token = ""; state.baseUrl = ""; $("accessToken").value = ""; setConnected(false, error.message + " Token cleared."); }
+    catch (error) { clearCredentials(); setConnected(false, error.message + " Access token cleared."); }
     finally { state.refreshing = false; }
+  };
+  const clearCredentials = () => {
+    state.token = ""; state.baseUrl = "";
+    $("accessToken").value = "";
   };
   const renderTasks = (items) => {
     const root = $("activityList");
@@ -42,6 +46,7 @@
       root.append(row);
     });
   };
+
   $("connectBtn").addEventListener("click", async () => {
     const url = $("serverUrl").value.trim().replace(/\/$/, "");
     const token = $("accessToken").value.trim();
@@ -52,17 +57,24 @@
       const health = await api("/api/v1/health");
       if (!health || health.status !== "ok") throw new Error("Gateway health check was not successful.");
       const data = await api("/api/v1/tasks");
-      setConnected(true, "Secure gateway verified. Live data loaded.");
+      setConnected(true, "Secure gateway verified. Live task data loaded.");
       renderTasks(data.tasks);
     } catch (error) {
-      state.token = ""; state.baseUrl = "";
-      $("accessToken").value = "";
-      setConnected(false, error.message + " Token cleared. Check the gateway setup.");
+      clearCredentials();
+      setConnected(false, error.message + " Access token cleared. Check the gateway setup.");
     }
   });
   $("disconnectBtn").addEventListener("click", () => {
-    state.token = ""; state.baseUrl = ""; $("accessToken").value = "";
-    renderTasks([]); setConnected(false, "Disconnected. Access token cleared from memory.");
+    clearCredentials(); renderTasks([]);
+    setConnected(false, "Disconnected. Access token cleared from page memory.");
+  });
+  $("toggleTokenBtn").addEventListener("click", () => {
+    const input = $("accessToken");
+    const reveal = input.type === "password";
+    input.type = reveal ? "text" : "password";
+    $("toggleTokenBtn").textContent = reveal ? "Hide" : "Show";
+    $("toggleTokenBtn").setAttribute("aria-label", reveal ? "Hide access token" : "Show access token");
+    $("toggleTokenBtn").setAttribute("aria-pressed", String(reveal));
   });
   $("refreshBtn").addEventListener("click", refreshTasks);
   window.setInterval(refreshTasks, 5000);
@@ -74,8 +86,8 @@
       const result = await api("/api/v1/tasks", { method: "POST", body: JSON.stringify({ text, mode: "dry-run" }) });
       if (!result || !result.task_id) throw new Error("Gateway did not return a task_id.");
       $("taskInput").value = "";
-      message.textContent = "Task submitted. Watching activity for updates.";
-      const data = await api("/api/v1/tasks"); renderTasks(data.tasks);
+      message.textContent = "Dry-run task submitted. Waiting for gateway updates.";
+      await refreshTasks();
     } catch (error) { message.textContent = error.message; }
     finally { $("runBtn").disabled = !state.connected; }
   });
@@ -84,8 +96,47 @@
     $("stopBtn").disabled = true;
     try { await api("/api/v1/stop", { method: "POST", body: "{}" }); message.textContent = "Stop request accepted by gateway."; }
     catch (error) { message.textContent = error.message; }
-    finally { $("stopBtn").disabled = false; }
+    finally { $("stopBtn").disabled = !state.connected; }
   });
-  if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
+  const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  if (isStandalone) {
+    $("installPanel").classList.add("installed");
+    $("installTitle").textContent = "OMNEX is installed";
+    $("installHelp").textContent = "Open OMNEX from your home screen for the standalone app experience.";
+    $("iosInstallHelp").hidden = true;
+  } else if (isIOS) {
+    $("iosInstallHelp").open = true;
+    $("installHelp").textContent = "On iPhone, install from Safari using the Share menu. Other iOS browsers may not offer Add to Home Screen.";
+    $("installStatus").textContent = "Tip: use Safari, not an in-app browser.";
+  } else {
+    $("installHelp").textContent = "Install OMNEX on a supported browser for a standalone app experience.";
+    $("iosInstallHelp").hidden = true;
+  }
+  window.addEventListener("beforeinstallprompt", event => {
+    event.preventDefault();
+    state.installPrompt = event;
+    $("installBtn").hidden = false;
+  });
+  $("installBtn").addEventListener("click", async () => {
+    if (!state.installPrompt) return;
+    state.installPrompt.prompt();
+    const choice = await state.installPrompt.userChoice;
+    $("installStatus").textContent = choice.outcome === "accepted" ? "Install started." : "Install dismissed.";
+    state.installPrompt = null;
+    $("installBtn").hidden = true;
+  });
+  window.addEventListener("appinstalled", () => {
+    $("installPanel").classList.add("installed");
+    $("installTitle").textContent = "OMNEX is installed";
+    $("installHelp").textContent = "Open OMNEX from your home screen.";
+    $("installBtn").hidden = true;
+    $("iosInstallHelp").hidden = true;
+  });
+
+  if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {
+    $("installStatus").textContent = "Offline app caching could not be enabled in this browser.";
+  }));
   setConnected(false, "No gateway configured. Nothing is being sent.");
 })();
