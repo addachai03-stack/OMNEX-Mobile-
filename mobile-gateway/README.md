@@ -4,7 +4,7 @@ This service provides the authenticated HTTPS API used by `mobile-web/` and a
 separate worker API. It stores tasks in SQLite so queued work survives a
 gateway restart.
 
-**Important: this is not yet a browser executor or a Freefall Brain adapter.**
+The gateway now includes a restricted Playwright browser worker. It is not yet a Freefall Brain adapter.
 The current build can authenticate clients, persist tasks, claim work, record
 worker status and propagate stop requests. Until a trusted executor is attached,
 tasks remain queued. The UI must not show queued work as completed.
@@ -59,3 +59,35 @@ Worker API (all requests require `Authorization: Bearer <OMNEX_WORKER_TOKEN>`):
 The next phase is a worker that uses a remote Playwright browser and a reviewed
 adapter to the reusable Freefall planning/safety components. That worker is not
 included in this queue foundation.
+
+
+## Restricted browser worker (first executor)
+
+`worker.py` accepts only the exact task form `open https://approved-host/path`.
+It launches an ephemeral headless Chromium context, reads the page title and
+visible text, then closes the browser. It does not click, type, submit forms,
+download files, or use personal browser profiles.
+
+Install and provision Chromium:
+```bash
+pip install -r mobile-gateway/worker-requirements.txt
+playwright install chromium
+```
+
+Set worker environment:
+- `OMNEX_GATEWAY_URL`: public HTTPS gateway URL
+- `OMNEX_WORKER_TOKEN`: private worker token (never the mobile token)
+- `OMNEX_BROWSER_ALLOWED_HOSTS`: exact comma-separated approved hostnames
+- `OMNEX_WORKER_ID`: optional stable worker name
+
+Run:
+```bash
+python mobile-gateway/worker.py
+```
+
+Use a container with outbound network policy matching the host allowlist.
+Application DNS checks alone are not a complete SSRF boundary.
+
+**Still pending:** a reviewed browser-client bridge to Freefall's Brain
+WebSocket protocol. Until that is implemented, this is a restricted
+read-only browser executor, not a general computer-use agent.
