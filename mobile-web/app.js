@@ -20,7 +20,14 @@
     if (!response.ok) throw new Error("Gateway returned HTTP " + response.status);
     return response.status === 204 ? null : response.json();
   };
-  const refreshTasks = async () => {\n    if (!state.connected || state.refreshing) return;\n    state.refreshing = true;\n    try { const data = await api("/api/v1/tasks"); renderTasks(data.tasks); }\n    catch (error) { state.token = ""; state.baseUrl = ""; $("accessToken").value = ""; setConnected(false, error.message + " Token cleared."); }\n    finally { state.refreshing = false; }\n  };\n  const renderTasks = (items) => {
+  const refreshTasks = async () => {
+    if (!state.connected || state.refreshing) return;
+    state.refreshing = true;
+    try { const data = await api("/api/v1/tasks"); renderTasks(data.tasks); }
+    catch (error) { state.token = ""; state.baseUrl = ""; $("accessToken").value = ""; setConnected(false, error.message + " Token cleared."); }
+    finally { state.refreshing = false; }
+  };
+  const renderTasks = (items) => {
     const root = $("activityList");
     root.replaceChildren();
     if (!Array.isArray(items) || !items.length) {
