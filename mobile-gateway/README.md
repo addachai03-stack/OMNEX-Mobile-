@@ -134,3 +134,8 @@ Scheduled GitHub Actions are not real-time; queue pickup can take several
 minutes. The Freefall Brain URL is not configured by this workflow. Do not
 treat a successful page inspection as proof that the AI Brain or action
 executor is connected.
+
+
+### Optional Freefall Brain connection from GitHub Actions
+
+If a private Freefall Brain endpoint is already deployed and reachable from GitHub-hosted runners, add an Actions secret named `OMNEX_FREEFALL_BRAIN_URL` with its `wss://.../v1/session` URL. The worker will request a dry-run page analysis and record the Brain's plan; it still will not execute any commands. A tailnet-only Tailscale Serve URL is generally not reachable from GitHub-hosted runners unless a secure private-network runner is provided. Do not expose the unauthenticated Brain socket publicly just to make this workflow connect.
