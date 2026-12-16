@@ -47,3 +47,8 @@ In Cloudflare Dashboard → Workers & Pages → `omnex-mobile-gateway` → Setti
 Then use the gateway token in the OMNEX PWA's Access Token field. Keep the worker token private for the separately hosted worker. Do not send either token in public issues, commits, or screenshots.
 
 The gateway Worker is reachable on workers.dev. Until both secrets are configured, protected API routes correctly return HTTP 401.
+
+
+## Worker task recovery and state transitions
+
+The claim endpoint requeues a task left in `running` for more than 15 minutes, unless a stop was requested (in that case it marks the task stopped). Worker status updates are restricted to a task currently owned by that worker and in the `running` state. The final update is atomic with the stop flag check, so a stop request cannot be overwritten by a late completion update. A task can be marked `completed` only with `verified: true`.
