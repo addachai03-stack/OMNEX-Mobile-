@@ -8,7 +8,9 @@ on:
     paths:
       - "mobile-gateway/**"
       - "mobile-web/**"
-      - "tests/**"
+      - "tests/test_mobile_gateway.py"
+      - "tests/test_mobile_worker.py"
+      - "tests/test_freefall_bridge.py"
       - ".github/workflows/mobile-tests.yml"
   workflow_dispatch:
 
@@ -28,5 +30,9 @@ jobs:
           python-version: "3.11"
       - name: Install test dependencies
         run: python -m pip install "starlette==1.10.0" "httpx==0.29.0" "websockets==15.0.1"
-      - name: Run offline tests
-        run: python -m unittest discover -s tests -v
+      - name: Test mobile gateway
+        run: python -m unittest discover -s tests -p "test_mobile_gateway.py" -v
+      - name: Test restricted browser worker
+        run: python -m unittest discover -s tests -p "test_mobile_worker.py" -v
+      - name: Test Freefall protocol bridge
+        run: python -m unittest discover -s tests -p "test_freefall_bridge.py" -v
