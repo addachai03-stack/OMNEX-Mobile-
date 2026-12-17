@@ -63,7 +63,7 @@
       const health = await api("/api/v1/health");
       if (!health || health.status !== "ok") throw new Error("Gateway health check was not successful.");
       state.brainReady = health.brain === "ready";
-      $("brainStatus").textContent = state.brainReady ? "Cloudflare Workers AI is ready. Choose a routing mode; included daily usage limits apply." : "AI Brain unavailable: Cloudflare AI service is not ready. Check gateway health and Workers AI binding.";
+      $("brainStatus").textContent = state.brainReady ? "Cloudflare Workers AI is ready. Choose a routing mode. Requests beyond the included daily allocation may be billable." : "AI Brain unavailable: Cloudflare AI service is not ready. Check gateway health and Workers AI binding.";
       const data = await api("/api/v1/tasks");
       const executorText = health.executor === "scheduled_read_only"
         ? "Scheduled browser worker configured: read-only, one task per run."
