@@ -201,3 +201,35 @@ test("unknown AI routing modes are rejected", async () => {
   });
   assert.equal(response.status, 422);
 });
+
+test("chat defaults to the cost-optimized model", async () => {
+  let selectedModel = "";
+  const testEnv = {
+    ...env,
+    AI: { run: async (model) => { selectedModel = model; return { response: "Low-cost answer." }; } },
+  };
+  const response = await call("/api/v1/chat", {
+    method: "POST",
+    token: mobileToken,
+    body: { messages: [{ role: "user", content: "Hello." }] },
+  }, testEnv);
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(selectedModel, "@cf/meta/llama-3.2-3b-instruct");
+  assert.equal(data.routing_mode, "cost_optimized");
+});
+
+test("cost-optimized route fails closed instead of silently selecting a larger model", async () => {
+  const calls = [];
+  const testEnv = {
+    ...env,
+    AI: { run: async (model) => { calls.push(model); throw new Error("model unavailable"); } },
+  };
+  const response = await call("/api/v1/chat", {
+    method: "POST",
+    token: mobileToken,
+    body: { messages: [{ role: "user", content: "Hello." }], routing_mode: "cost_optimized" },
+  }, testEnv);
+  assert.equal(response.status, 502);
+  assert.deepEqual(calls, ["@cf/meta/llama-3.2-3b-instruct"]);
+});
