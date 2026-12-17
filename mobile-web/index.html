@@ -47,6 +47,16 @@
       <p class="security-note">Your access token stays in page memory only. It is not saved to browser storage.</p>
     </section>
 
+    <section class="panel" aria-labelledby="brainTitle">
+      <div class="panel-heading"><div><p class="eyebrow">OMNEX INTELLIGENCE</p><h2 id="brainTitle">Talk to OMNEX</h2></div><span class="mode">AI BRAIN</span></div>
+      <div id="chatMessages" class="chat-messages" aria-live="polite"><p class="empty">Connect the gateway and configure the server-side AI key to start a conversation.</p></div>
+      <label for="chatInput">Message</label>
+      <textarea id="chatInput" rows="3" maxlength="4000" placeholder="Boss, aaj kya plan banayein?" disabled></textarea>
+      <div class="button-row"><button id="sendChatBtn" class="primary" disabled>Send message</button></div>
+      <p id="brainStatus" class="hint">AI Brain status will appear after connecting.</p>
+      <p class="security-note">Provider key stays on the Cloudflare server. Chat history stays in this page session only. OMNEX chat cannot execute browser actions.</p>
+    </section>
+
     <section class="panel" aria-labelledby="taskTitle">
       <div class="panel-heading"><div><p class="eyebrow">COMMAND CENTER</p><h2 id="taskTitle">Give OMNEX a task</h2></div><span class="mode">DRY RUN</span></div>
       <textarea id="taskInput" rows="3" maxlength="2000" placeholder="open https://example.com/" disabled></textarea>
