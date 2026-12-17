@@ -74,4 +74,4 @@ Specialist jobs can produce persisted AI work products after owner approval wher
 
 ## AI model routing
 
-The gateway routes chat requests across Cloudflare-hosted Workers AI models: Gemma 4 for balanced use, GPT-OSS 120B for reasoning, GLM-4.7-Flash for low latency, and Llama 3.2 3B for cost-optimized requests. Non-default routes fall back to Gemma 4 if the selected model errors. The router reports the selected model, requested mode and whether fallback was used. Workers AI usage remains subject to account quotas and any applicable charges after included allocation.
+The gateway routes chat requests across Cloudflare-hosted Workers AI models: Gemma 4 for balanced use, GPT-OSS 120B for reasoning, GPT-OSS 20B for low latency, and Llama 3.2 3B for cost-optimized requests. Non-default routes fall back to Gemma 4 if the selected model errors. The router reports the selected model, requested mode and whether fallback was used. Workers AI usage remains subject to account quotas and any applicable charges after included allocation.
