@@ -83,7 +83,7 @@ export default {
         return json({ error: "Conversation is too long or does not end with a user message" }, 422);
       }
       try {
-        const result = await env.AI.run("@cf/zai-org/glm-4.7-flash", {
+        const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
           messages: [
             { role: "system", content: "You are OMNEX, a concise and careful personal AI assistant. Address the user as Boss when natural. Reply in the user's language, including Hindi or Hinglish when appropriate. Help with reasoning, planning, explanations and drafting. You cannot access websites, control the browser, execute commands, or change accounts from this chat. Never claim an external action was completed. If a task needs the remote browser, explain that the current browser worker only supports read-only page inspection using an approved HTTPS URL." },
             ...cleanMessages,
@@ -93,7 +93,7 @@ export default {
         });
         const reply = typeof result?.response === "string" ? result.response : result?.choices?.[0]?.message?.content;
         if (typeof reply !== "string" || !reply.trim()) return json({ error: "Cloudflare AI returned no text reply" }, 502);
-        return json({ reply: reply.trim(), model: "@cf/zai-org/glm-4.7-flash", provider: "cloudflare_workers_ai" });
+        return json({ reply: reply.trim(), model: "@cf/google/gemma-4-26b-a4b-it", provider: "cloudflare_workers_ai" });
       } catch (e) {
         return json({ error: "Cloudflare AI request failed or its free daily allowance is unavailable. Please retry later." }, 502);
       }
