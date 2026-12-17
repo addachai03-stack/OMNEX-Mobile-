@@ -59,7 +59,59 @@ export default {
     const worker = () => auth(request, env.OMNEX_WORKER_TOKEN);
     if (path === "/api/v1/health" && request.method === "GET") {
       if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
-      return json({ status: "ok", service: "omnex-mobile-gateway", executor: "scheduled_read_only", executor_mode: "github_actions", task_limit_per_run: 1, schedule_minutes: 5 });
+      return json({ status: "ok", service: "omnex-mobile-gateway", executor: "scheduled_read_only", executor_mode: "github_actions", task_limit_per_run: 1, schedule_minutes: 5, brain: env.FREEMODEL_API_KEY ? "ready" : "needs_api_key" });
+    }
+    if (path === "/api/v1/chat" && request.method === "POST") {
+      if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
+      if (!env.FREEMODEL_API_KEY) return json({ error: "AI Brain is not configured. Add FREEMODEL_API_KEY as a Cloudflare Worker secret." }, 503);
+      let data;
+      try { data = await body(request, 20000); } catch (e) { return json({ error: "Invalid JSON request" }, 400); }
+      const messages = data.messages;
+      if (!Array.isArray(messages) || messages.length < 1 || messages.length > 12) {
+        return json({ error: "messages must contain between 1 and 12 entries" }, 422);
+      }
+      let totalChars = 0;
+      const cleanMessages = [];
+      for (const item of messages) {
+        if (!item || !["user", "assistant"].includes(item.role) || typeof item.content !== "string" || !item.content.trim() || item.content.length > 4000) {
+          return json({ error: "Each message must have a user/assistant role and 1–4000 characters" }, 422);
+        }
+        totalChars += item.content.length;
+        cleanMessages.push({ role: item.role, content: item.content.trim() });
+      }
+      if (totalChars > 12000 || cleanMessages[cleanMessages.length - 1].role !== "user") {
+        return json({ error: "Conversation is too long or does not end with a user message" }, 422);
+      }
+      try {
+        const upstream = await fetch("https://freemodel.in/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "authorization": "Bearer " + env.FREEMODEL_API_KEY,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "deepseek-v4.1-flash-1017",
+            messages: [
+              { role: "system", content: "You are OMNEX, a concise and careful personal AI assistant. Reply in the user's language, including Hindi or Hinglish when appropriate. Help with reasoning, planning, explanations and drafting. You cannot access websites, control the browser, execute commands, or change accounts from this chat. Never claim an external action was completed. If a task needs the remote browser, explain that the current browser worker only supports read-only page inspection using an approved HTTPS URL." },
+              ...cleanMessages,
+            ],
+            max_tokens: 600,
+            temperature: 0.4,
+          }),
+          signal: AbortSignal.timeout(45000),
+        });
+        let result;
+        try { result = await upstream.json(); } catch (e) { return json({ error: "AI provider returned an unreadable response" }, 502); }
+        if (!upstream.ok) {
+          const status = upstream.status === 429 ? 429 : (upstream.status === 402 ? 402 : 502);
+          return json({ error: upstream.status === 429 ? "AI provider rate limit reached. Please wait and retry." : (upstream.status === 402 ? "FreeModel token allowance is exhausted." : "AI provider request failed.") }, status);
+        }
+        const reply = result?.choices?.[0]?.message?.content;
+        if (typeof reply !== "string" || !reply.trim()) return json({ error: "AI provider returned no text reply" }, 502);
+        return json({ reply: reply.trim(), model: "deepseek-v4.1-flash-1017", usage: result.usage || null });
+      } catch (e) {
+        return json({ error: "AI provider could not be reached. Please retry shortly." }, 502);
+      }
     }
     if (path === "/api/v1/tasks" && request.method === "GET") {
       if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
