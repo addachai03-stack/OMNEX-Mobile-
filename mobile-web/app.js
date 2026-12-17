@@ -1,6 +1,6 @@
 (() => {
   const $ = (id) => document.getElementById(id);
-  const state = { baseUrl: "", token: "", connected: false, refreshing: false, installPrompt: null };
+  const state = { baseUrl: "", token: "", connected: false, refreshing: false, installPrompt: null, brainReady: false, chatHistory: [], chatSending: false };
   $("serverUrl").value = "https://omnex-mobile-gateway.addachai03.workers.dev";
   const badge = $("connectionBadge");
   const message = $("connectionMessage");
@@ -9,7 +9,7 @@
     badge.textContent = yes ? "CONNECTED" : "OFFLINE";
     badge.className = "badge " + (yes ? "online" : "offline");
     message.textContent = text;
-    ["taskInput","runBtn","stopBtn","refreshBtn","disconnectBtn"].forEach(id => $(id).disabled = !yes);
+    ["taskInput","runBtn","stopBtn","refreshBtn","disconnectBtn"].forEach(id => $(id).disabled = !yes);\n    $("chatInput").disabled = !yes || !state.brainReady;\n    $("sendChatBtn").disabled = !yes || !state.brainReady || state.chatSending;
     $("connectBtn").disabled = false;
   };
   const api = async (path, options = {}) => {
@@ -95,6 +95,63 @@
     } catch (error) { message.textContent = error.message; }
     finally { $("runBtn").disabled = !state.connected; }
   });
+  const renderChat = () => {
+    const root = $("chatMessages");
+    root.replaceChildren();
+    if (!state.chatHistory.length) {
+      const p = document.createElement("p");
+      p.className = "empty";
+      p.textContent = "Your private OMNEX conversation will appear here.";
+      root.append(p);
+      return;
+    }
+    state.chatHistory.forEach(item => {
+      const row = document.createElement("div");
+      row.className = "chat-message " + item.role;
+      const label = document.createElement("small");
+      label.textContent = item.role === "user" ? "YOU" : "OMNEX";
+      const content = document.createElement("p");
+      content.textContent = item.content;
+      row.append(label, content);
+      root.append(row);
+    });
+    root.scrollTop = root.scrollHeight;
+  };
+  $("sendChatBtn").addEventListener("click", async () => {
+    const content = $("chatInput").value.trim();
+    if (!content || !state.connected || !state.brainReady || state.chatSending) return;
+    state.chatHistory.push({ role: "user", content });
+    state.chatHistory = state.chatHistory.slice(-10);
+    $("chatInput").value = "";
+    state.chatSending = true;
+    $("sendChatBtn").disabled = true;
+    renderChat();
+    try {
+      const result = await api("/api/v1/chat", {
+        method: "POST",
+        body: JSON.stringify({ messages: state.chatHistory })
+      });
+      if (!result || typeof result.reply !== "string") throw new Error("OMNEX returned an empty reply.");
+      state.chatHistory.push({ role: "assistant", content: result.reply });
+      state.chatHistory = state.chatHistory.slice(-10);
+      renderChat();
+    } catch (error) {
+      const notice = document.createElement("p");
+      notice.className = "hint";
+      notice.textContent = error.message;
+      $("chatMessages").append(notice);
+    } finally {
+      state.chatSending = false;
+      $("sendChatBtn").disabled = !state.connected || !state.brainReady;
+    }
+  });
+  $("chatInput").addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      $("sendChatBtn").click();
+    }
+  });
+
   $("stopBtn").addEventListener("click", async () => {
     if (!state.connected || !window.confirm("Stop the active OMNEX task?")) return;
     $("stopBtn").disabled = true;
