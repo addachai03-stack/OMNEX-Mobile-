@@ -9,7 +9,8 @@
     badge.textContent = yes ? "CONNECTED" : "OFFLINE";
     badge.className = "badge " + (yes ? "online" : "offline");
     message.textContent = text;
-    ["taskInput","runBtn","stopBtn","refreshBtn","disconnectBtn"].forEach(id => $(id).disabled = !yes);\n    $("chatInput").disabled = !yes || !state.brainReady;\n    $("sendChatBtn").disabled = !yes || !state.brainReady || state.chatSending;
+    ["taskInput","runBtn","stopBtn","refreshBtn","disconnectBtn"].forEach(id => $(id).disabled = !yes);
+    $("chatInput").disabled = !yes || !state.brainReady;\n    $("sendChatBtn").disabled = !yes || !state.brainReady || state.chatSending;
     $("connectBtn").disabled = false;
   };
   const api = async (path, options = {}) => {
