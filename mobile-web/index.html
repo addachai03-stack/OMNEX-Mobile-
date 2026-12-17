@@ -52,7 +52,9 @@
       <div id="chatMessages" class="chat-messages" aria-live="polite"><p class="empty">Connect the gateway and configure the server-side AI key to start a conversation.</p></div>
       <label for="chatInput">Message</label>
       <textarea id="chatInput" rows="3" maxlength="4000" placeholder="Boss, aaj kya plan banayein?" disabled></textarea>
-      <div class="button-row"><button id="sendChatBtn" class="primary" disabled>Send message</button></div>
+      <div class="button-row"><button id="sendChatBtn" class="primary" disabled>Send message</button><button id="voiceInputBtn" class="secondary" disabled>Tap to speak</button></div>
+      <div class="button-row"><button id="voiceOutputBtn" class="secondary" type="button" disabled aria-pressed="false">Voice replies: OFF</button></div>
+      <p id="voiceStatus" class="hint">Voice input uses a tap-to-speak control when supported. iPhone browsers do not allow reliable always-on background wake-word listening.</p>
       <p id="brainStatus" class="hint">AI Brain status will appear after connecting.</p>
       <p class="security-note">Provider key stays on the Cloudflare server. Chat history stays in this page session only. OMNEX chat cannot execute browser actions.</p>
     </section>
