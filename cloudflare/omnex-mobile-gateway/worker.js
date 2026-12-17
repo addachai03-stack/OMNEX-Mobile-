@@ -115,7 +115,7 @@ export default {
       const jobs = await env.DB.prepare("SELECT j.*, r.result, r.status AS execution_status FROM agent_jobs j LEFT JOIN agent_job_results r ON r.job_id=j.id ORDER BY j.created_at ASC LIMIT 200").all();
       return json({runs:runs.results||[], jobs:jobs.results||[]});
     }
-    const executeJobMatch = path.match(/^\\/api\\/v1\\/agent-jobs\\/([A-Za-z0-9_-]{1,80})\\/execute$/);
+    const executeJobMatch = path.match(/^\/api\/v1\/agent-jobs\/([A-Za-z0-9_-]{1,80})\/execute$/);
     if (executeJobMatch && request.method === "POST") {
       if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
       if (!env.AI) return json({ error: "AI Brain is unavailable." }, 503);
