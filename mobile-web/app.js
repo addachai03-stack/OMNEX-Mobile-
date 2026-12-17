@@ -9,7 +9,7 @@
     badge.textContent = yes ? "CONNECTED" : "OFFLINE";
     badge.className = "badge " + (yes ? "online" : "offline");
     message.textContent = text;
-    ["taskInput","runBtn","stopBtn","refreshBtn","disconnectBtn"].forEach(id => $(id).disabled = !yes);
+    ["taskInput","runBtn","stopBtn","refreshBtn","disconnectBtn","agentGoal","autonomyMode","createAgentRunBtn","refreshAgentsBtn"].forEach(id => $(id).disabled = !yes);
     $("chatInput").disabled = !yes || !state.brainReady;
     $("sendChatBtn").disabled = !yes || !state.brainReady || state.chatSending;
     $("connectBtn").disabled = false;
@@ -67,6 +67,7 @@
         : "Gateway connected; remote browser worker is not attached.";
       setConnected(true, "Secure gateway verified. " + executorText + " Live task data loaded. " + (state.brainReady ? "AI Brain ready." : "AI Brain unavailable."));
       renderTasks(data.tasks);
+      await refreshAgents();
     } catch (error) {
       clearCredentials();
       setConnected(false, error.message + " Access token cleared. Check the gateway setup.");
@@ -85,6 +86,35 @@
     $("toggleTokenBtn").setAttribute("aria-pressed", String(reveal));
   });
   $("refreshBtn").addEventListener("click", refreshTasks);
+  const agentNames = {strategist:"Strategist",project_manager:"Project Manager",workflow_designer:"Workflow Designer",web_researcher:"Web Researcher",document_analyst:"Document Analyst",market_analyst:"Market Analyst",architect:"Solution Architect",frontend_builder:"Frontend Builder",backend_engineer:"Backend Engineer",qa_engineer:"QA Engineer",data_analyst:"Data Analyst",security_reviewer:"Security Reviewer",browser_operator:"Browser Operator",integration_operator:"Integration Operator",release_manager:"Release Manager"};
+  const renderAgentData = (data, approvals) => {
+    const root=$("agentRunList"); root.replaceChildren();
+    const jobs=Array.isArray(data.jobs)?data.jobs:[];
+    if(!jobs.length){const p=document.createElement("p");p.className="empty";p.textContent="No agent jobs yet.";root.append(p);}
+    jobs.forEach(job=>{const row=document.createElement("article");row.className="task";const title=document.createElement("strong");title.textContent=(agentNames[job.agent_id]||job.agent_id)+" · "+job.title;const meta=document.createElement("small");meta.textContent=job.status+" · "+(job.requires_approval?"approval required":"review queue");const desc=document.createElement("p");desc.textContent=job.description;row.append(title,meta,desc);root.append(row);});
+    const ar=$("approvalList");ar.replaceChildren();
+    const pending=(approvals.approvals||[]).filter(a=>a.decision==="pending");
+    if(!pending.length){const p=document.createElement("p");p.className="empty";p.textContent="No pending approvals.";ar.append(p);}
+    pending.forEach(a=>{const row=document.createElement("article");row.className="task";const title=document.createElement("strong");title.textContent=(agentNames[a.agent_id]||a.agent_id)+" · "+a.title;const desc=document.createElement("p");desc.textContent=a.description;const buttons=document.createElement("div");buttons.className="button-row";["approved","rejected"].forEach(decision=>{const b=document.createElement("button");b.className=decision==="approved"?"secondary":"danger";b.textContent=decision==="approved"?"Approve":"Reject";b.addEventListener("click",()=>decideApproval(a.id,decision));buttons.append(b);});row.append(title,desc,buttons);ar.append(row);});
+  };
+  const refreshAgents = async () => {
+    if(!state.connected)return;
+    try{const [data,approvals]=await Promise.all([api("/api/v1/agent-runs"),api("/api/v1/approvals")]);renderAgentData(data,approvals);}
+    catch(error){$("agentRunStatus").textContent="Agent data load failed: "+error.message;}
+  };
+  const decideApproval = async (id,decision) => {
+    try{const result=await api("/api/v1/approvals/"+id+"/decision",{method:"POST",body:JSON.stringify({decision})});$("agentRunStatus").textContent=decision==="approved"?"Approval recorded. No external action executed.":"Request rejected.";await refreshAgents();}
+    catch(error){$("agentRunStatus").textContent=error.message;}
+  };
+  $("createAgentRunBtn").addEventListener("click",async()=>{
+    const goal=$("agentGoal").value.trim();if(!goal)return;
+    $("createAgentRunBtn").disabled=true;$("agentRunStatus").textContent="OMNEX AI is planning specialist assignments…";
+    try{const result=await api("/api/v1/agent-runs",{method:"POST",body:JSON.stringify({goal,autonomy_mode:$("autonomyMode").value})});$("agentGoal").value="";$("agentRunStatus").textContent="Plan saved. "+result.jobs.length+" specialist jobs created; check approvals and review queue.";await refreshAgents();}
+    catch(error){$("agentRunStatus").textContent=error.message;}
+    finally{$("createAgentRunBtn").disabled=!state.connected;}
+  });
+  $("refreshAgentsBtn").addEventListener("click",refreshAgents);
+
   window.setInterval(refreshTasks, 5000);
   $("runBtn").addEventListener("click", async () => {
     const text = $("taskInput").value.trim();
