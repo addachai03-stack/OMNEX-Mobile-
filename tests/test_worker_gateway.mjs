@@ -1,6 +1,8 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
-import worker from "../cloudflare/omnex-mobile-gateway/worker.js";
+import { readFile } from "node:fs/promises";
+const workerSource = await readFile(new URL("../cloudflare/omnex-mobile-gateway/worker.js", import.meta.url), "utf8");
+const worker = (await import("data:text/javascript;base64," + Buffer.from(workerSource).toString("base64"))).default;
 
 const mobileToken = "m".repeat(48);
 const workerToken = "w".repeat(48);
