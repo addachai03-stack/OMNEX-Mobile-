@@ -19,6 +19,7 @@ On supported browsers, use the **Install OMNEX** prompt when it appears. Otherwi
 - Gateway URL and bearer token are entered by the user. The token stays in page memory only and is cleared on disconnect or failed connection.
 - No fake tasks or simulated success states.
 - Tasks start in `dry-run` mode only.
+- A scheduled GitHub Actions worker can inspect one approved HTTPS page per run; it does not perform browser actions.
 - The service worker caches only same-origin static app files.
 
 ## Gateway contract
@@ -34,4 +35,4 @@ Never expose provider API keys, the Freefall owner token, or an unrestricted Bra
 On iPhone/iOS, this PWA can control a remote browser session through the gateway. It cannot capture other iOS apps or globally inject taps and keyboard input into iOS. Android native accessibility control is a separate future client and requires explicit Android permissions.
 
 ## Not yet live
-The PWA shell is not itself an always-on agent. A reachable HTTPS gateway, private worker, and verified Freefall Brain connection are still required for remote agent operation. This repository change does not deploy hosting or create provider credentials.
+The PWA is a remote command surface, not an always-on agent. The gateway and scheduled read-only browser worker are connected; the worker currently supports only approved `open https://...` page inspections. The Freefall Brain connection is not yet verified end-to-end, and clicks, typing, form submissions, and other mutating actions remain disabled.
