@@ -62,6 +62,6 @@ The scheduled worker uses the private `OMNEX_WORKER_TOKEN` GitHub Actions secret
 
 ## OMNEX AI Brain (Cloudflare Workers AI)
 
-The gateway uses the Cloudflare Workers AI binding named `AI`; no third-party provider API key is required. The current chat route uses `@cf/zai-org/glm-4.7-flash`, validates a bounded conversation payload, and returns model/provider metadata. The PWA reads the health endpoint's `brain` status before enabling chat. Chat history remains in page memory only. The model can reason and draft, but this chat endpoint cannot execute browser actions or operate external accounts.
+The gateway uses the Cloudflare Workers AI binding named `AI`; no third-party provider API key is required. The current chat route uses `@cf/google/gemma-4-26b-a4b-it`, validates a bounded conversation payload, and returns model/provider metadata. The PWA reads the health endpoint's `brain` status before enabling chat. Chat history remains in page memory only. The model can reason and draft, but this chat endpoint cannot execute browser actions or operate external accounts.
 
 Workers AI has a published free allocation of 10,000 Neurons per day. Requests may fail after the free allocation or if the model is temporarily at capacity. See https://developers.cloudflare.com/workers-ai/ and https://developers.cloudflare.com/workers-ai/platform/pricing/.
