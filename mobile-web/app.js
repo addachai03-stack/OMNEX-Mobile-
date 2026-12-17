@@ -108,9 +108,20 @@
     pending.forEach(a=>{const row=document.createElement("article");row.className="task";const title=document.createElement("strong");title.textContent=(agentNames[a.agent_id]||a.agent_id)+" · "+a.title;const desc=document.createElement("p");desc.textContent=a.description;const buttons=document.createElement("div");buttons.className="button-row";["approved","rejected"].forEach(decision=>{const b=document.createElement("button");b.className=decision==="approved"?"secondary":"danger";b.textContent=decision==="approved"?"Approve":"Reject";b.addEventListener("click",()=>decideApproval(a.id,decision));buttons.append(b);});row.append(title,desc,buttons);ar.append(row);});
     if(workforce){const status=document.querySelector(".agent-control-note span");if(status)status.textContent=workforce.deployed_agents+" / "+workforce.agents.length+" deployed · "+workforce.note;}
   };
+  const renderAudit = (events) => {
+    const root=$("auditList");root.replaceChildren();
+    if(!Array.isArray(events)||!events.length){const p=document.createElement("p");p.className="empty";p.textContent="No orchestration audit events yet.";root.append(p);return;}
+    events.forEach(event=>{
+      const row=document.createElement("article");row.className="task";
+      const title=document.createElement("strong");title.textContent=String(event.event||"event").replaceAll("_"," ");
+      const meta=document.createElement("small");meta.textContent=new Date(Number(event.created_at)*1000).toLocaleString()+" · "+(event.run_id?"Run "+event.run_id.slice(0,8):"System");
+      const detail=document.createElement("p");detail.textContent=event.detail||"No additional details.";
+      row.append(title,meta,detail);root.append(row);
+    });
+  };
   const refreshAgents = async () => {
     if(!state.connected)return;
-    try{const [data,approvals,workforce]=await Promise.all([api("/api/v1/agent-runs"),api("/api/v1/approvals"),api("/api/v1/workforce")]);renderAgentData(data,approvals,workforce);}
+    try{const [data,approvals,workforce,audit]=await Promise.all([api("/api/v1/agent-runs"),api("/api/v1/approvals"),api("/api/v1/workforce"),api("/api/v1/audit")]);renderAgentData(data,approvals,workforce);renderAudit(audit.events);}
     catch(error){$("agentRunStatus").textContent="Agent data load failed: "+error.message;}
   };
   const decideApproval = async (id,decision) => {
