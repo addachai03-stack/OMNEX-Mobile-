@@ -168,6 +168,7 @@ async def run_worker() -> None:
                     await asyncio.sleep(2)
                     continue
                 task_id = task["id"]
+                print(f"Claimed task {task_id} with worker id {WORKER_ID}", flush=True)
                 try:
                     await _gateway_request(
                         client, "POST", f"/internal/tasks/{task_id}/status",
@@ -183,7 +184,9 @@ async def run_worker() -> None:
                             return
                         continue
                     url = parse_task(task["text"])
+                    print(f"Validated read-only URL for task {task_id}", flush=True)
                     result, screenshot = await inspect_page(url)
+                    print(f"Browser inspection finished for task {task_id}; summary chars={len(result)}", flush=True)
                     if FREEFALL_BRAIN_URL:
                         try:
                             from freefall_bridge import preview_task
@@ -213,18 +216,20 @@ async def run_worker() -> None:
                         if RUN_ONCE:
                             return
                         continue
-                    await _gateway_request(
+                    final_update = await _gateway_request(
                         client, "POST", f"/internal/tasks/{task_id}/status",
                         json={"status": "completed", "summary": result[:1000], "verified": True},
                     )
+                    print(f"Task {task_id} marked completed; verified={final_update.get('task', {}).get('verified')}", flush=True)
                 except Exception as exc:
+                    print(f"Task {task_id} processing error: {type(exc).__name__}: {str(exc)[:400]}", flush=True)
                     try:
                         await _gateway_request(
                             client, "POST", f"/internal/tasks/{task_id}/status",
                             json={"status": "failed", "summary": f"{type(exc).__name__}: {str(exc)[:400]}"},
                         )
-                    except Exception:
-                        pass
+                    except Exception as status_exc:
+                        print(f"Could not record failed state for {task_id}: {type(status_exc).__name__}: {str(status_exc)[:400]}", flush=True)
                 if RUN_ONCE:
                     return
             except (httpx.HTTPError, KeyError, ValueError):
