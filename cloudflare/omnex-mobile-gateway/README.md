@@ -35,7 +35,7 @@ Worker bearer token (also requires `X-Omnex-Worker`):
 
 ## Current safety boundary
 
-The API accepts dry-run tasks only. The browser worker is not attached yet. No clicks, typing, form submissions, purchases, messages, or credential entry are enabled. A task can only be marked completed when a worker supplies `verified: true`.
+The API accepts dry-run tasks only. A GitHub Actions browser worker is scheduled every five minutes and processes at most one task per run. It accepts only `open https://approved-host/path` for exact hostnames in the Actions variable `OMNEX_BROWSER_ALLOWED_HOSTS`, then reads the page title and visible text in an isolated Chromium context. No clicks, typing, form submissions, purchases, messages, downloads, or credential entry are enabled. A task can only be marked completed when the worker reports a verified page load.
 
 ## Required one-time setup
 
@@ -52,3 +52,8 @@ The gateway Worker is reachable on workers.dev. Until both secrets are configure
 ## Worker task recovery and state transitions
 
 The claim endpoint requeues a task left in `running` for more than 15 minutes, unless a stop was requested (in that case it marks the task stopped). Worker status updates are restricted to a task currently owned by that worker and in the `running` state. The final update is atomic with the stop flag check, so a stop request cannot be overwritten by a late completion update. A task can be marked `completed` only with `verified: true`.
+
+
+## GitHub Actions worker setup
+
+The scheduled worker uses the private `OMNEX_WORKER_TOKEN` GitHub Actions secret. It must exactly match the Cloudflare Worker's secret of the same name. Add the secret in the repository's Settings → Secrets and variables → Actions. Optionally add `OMNEX_BROWSER_ALLOWED_HOSTS` as a comma-separated Actions variable; the safe default is `example.com,www.example.com`. The workflow can be started manually from the Actions tab and runs its URL/task safety tests before attempting a task. A separate optional `OMNEX_FREEFALL_BRAIN_URL` secret can point to a private WSS Brain endpoint, but the Brain connection has not yet been verified end-to-end.
