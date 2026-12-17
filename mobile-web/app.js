@@ -85,6 +85,7 @@
   $("runBtn").addEventListener("click", async () => {
     const text = $("taskInput").value.trim();
     if (!text) { message.textContent = "Enter a task first."; return; }
+    if (!/^open\s+https:\/\/\S+$/i.test(text)) { message.textContent = "Unsupported task. Use: open https://approved-host/path"; return; }
     $("runBtn").disabled = true;
     try {
       const result = await api("/api/v1/tasks", { method: "POST", body: JSON.stringify({ text, mode: "dry-run" }) });
