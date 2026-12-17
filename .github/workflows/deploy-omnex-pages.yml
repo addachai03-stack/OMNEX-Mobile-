@@ -29,6 +29,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Validate JavaScript syntax
+        run: |
+          node --check mobile-web/app.js
+          node --check cloudflare/omnex-mobile-gateway/worker.js
+
       - name: Validate PWA files
         run: |
           set -eu
