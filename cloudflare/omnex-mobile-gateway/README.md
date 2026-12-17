@@ -24,6 +24,7 @@ Do not commit either token, put them in the PWA source, or expose the worker tok
 
 Mobile bearer token:
 - `GET /api/v1/health`
+- `POST /api/v1/chat` with a bounded `messages` array (requires `FREEMODEL_API_KEY`)
 - `GET /api/v1/tasks`
 - `POST /api/v1/tasks` with `{"text":"...","mode":"dry-run"}`
 - `POST /api/v1/stop`
@@ -57,3 +58,12 @@ The claim endpoint requeues a task left in `running` for more than 15 minutes, u
 ## GitHub Actions worker setup
 
 The scheduled worker uses the private `OMNEX_WORKER_TOKEN` GitHub Actions secret. It must exactly match the Cloudflare Worker's secret of the same name. Add the secret in the repository's Settings → Secrets and variables → Actions. Optionally add `OMNEX_BROWSER_ALLOWED_HOSTS` as a comma-separated Actions variable; the safe default is `example.com,www.example.com`. The workflow can be started manually from the Actions tab and runs its URL/task safety tests before attempting a task. A separate optional `OMNEX_FREEFALL_BRAIN_URL` secret can point to a private WSS Brain endpoint, but the Brain connection has not yet been verified end-to-end.
+
+
+## OMNEX AI Brain (FreeModel)
+
+The gateway can proxy chat requests to FreeModel without exposing the provider key to browser JavaScript. Add `FREEMODEL_API_KEY` under Cloudflare Dashboard → Workers & Pages → `omnex-mobile-gateway` → Settings → Variables and Secrets as a **Secret**, then redeploy the Worker if the dashboard requires it. Do not put this key in GitHub source, the PWA, screenshots, or chat messages.
+
+The current integration uses the OpenAI-compatible endpoint `https://freemodel.in/v1/chat/completions` with model `deepseek-v4.1-flash-1017`, a 600-token response cap, and a 45-second timeout. The PWA sends up to 12 recent user/assistant messages to `POST /api/v1/chat`; the gateway validates them and adds its own system instruction. Chat history remains in page memory only and is not stored in D1. The model can reason and draft, but this chat endpoint cannot execute browser actions or operate external accounts.
+
+FreeModel's free plan currently advertises 1,000,000 tokens per 30-day cycle for six models, with a 30-request/minute account limit; availability and limits are controlled by FreeModel and can change. A FreeModel account requires one-time Telegram verification before creating an API key. See https://freemodel.in/docs/getting-started and https://freemodel.in/docs/free-plan.
