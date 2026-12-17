@@ -95,7 +95,7 @@
       <label for="agentGoal">Boss ka goal</label>
       <textarea id="agentGoal" rows="3" maxlength="2000" placeholder="Example: Plan a launch-ready website for my business." disabled></textarea>
       <label for="autonomyMode">Autonomy mode</label>
-      <select id="autonomyMode" disabled><option value="supervised">Supervised — approval for every step</option><option value="semi_auto">Semi-Auto — low-risk planning can proceed to review</option><option value="full">Full — planning only; external actions remain blocked</option></select>
+      <select id="autonomyMode" disabled><option value="supervised">Supervised — approval required for every specialist job</option><option value="semi_auto">Review-first — low-risk jobs go to review; no execution</option></select>
       <div class="button-row"><button id="createAgentRunBtn" class="primary" disabled>Create agent plan</button><button id="refreshAgentsBtn" class="secondary" disabled>Refresh</button></div>
       <p id="agentRunStatus" class="hint">Connect gateway to create a persisted agent plan.</p>
       <div class="agent-live-block"><h3>RUNS &amp; SPECIALIST JOBS</h3><div id="agentRunList" class="activity"><p class="empty">No agent runs loaded.</p></div></div>
