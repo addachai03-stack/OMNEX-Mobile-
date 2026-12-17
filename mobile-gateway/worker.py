@@ -138,7 +138,11 @@ async def inspect_page(url: str) -> tuple[str, bytes]:
 
 async def _gateway_request(client: httpx.AsyncClient, method: str, path: str, **kwargs):
     response = await client.request(method, GATEWAY_URL + path, **kwargs)
-    response.raise_for_status()
+    if not response.is_success:
+        detail = " ".join(response.text.split())[:500]
+        raise RuntimeError(
+            f"Gateway HTTP {response.status_code} for {path}: {detail or 'empty error response'}"
+        )
     return response.json() if response.content else None
 
 
