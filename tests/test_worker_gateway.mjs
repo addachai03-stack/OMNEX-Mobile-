@@ -26,7 +26,7 @@ const env = {
   },
 };
 
-async function call(path, { method = "GET", token, workerId, origin = "https://addachai03-stack.github.io", body } = {}) {
+async function call(path, { method = "GET", token, workerId, origin = "https://addachai03-stack.github.io", body } = {}, runtime = env) {
   const headers = new Headers();
   if (origin !== null) headers.set("Origin", origin);
   if (token) headers.set("Authorization", "Bearer " + token);
@@ -36,7 +36,7 @@ async function call(path, { method = "GET", token, workerId, origin = "https://a
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
-  }), env);
+  }), runtime);
 }
 
 test("mobile routes reject missing bearer token", async () => {
@@ -80,4 +80,74 @@ test("preflight is accepted only for the configured PWA origin", async () => {
   const denied = await call("/api/v1/health", { method: "OPTIONS", origin: "https://evil.example" });
   assert.equal(allowed.status, 204);
   assert.equal(denied.status, 403);
+});
+
+test("approved specialist job executes bounded AI analysis and persists a result", async () => {
+  const job = {
+    id: "job_test-1",
+    run_id: "run_test-1",
+    agent_id: "strategist",
+    title: "Draft strategy",
+    description: "Identify priorities and success criteria.",
+    status: "approved_for_review",
+    requires_approval: 1,
+    goal: "Prepare a safe launch plan.",
+  };
+  let aiCalls = 0;
+  let batchCalls = 0;
+  const testEnv = {
+    ...env,
+    AI: { run: async () => { aiCalls += 1; return { response: "Priorities: scope, owners, milestones and measurable launch checks." }; } },
+    DB: {
+      prepare(sql) {
+        return {
+          bind() {
+            return {
+              first: async () => {
+                if (sql.includes("SELECT j.*, r.goal")) return job;
+                if (sql.includes("UPDATE agent_jobs SET status='running'")) return { id: job.id };
+                return null;
+              },
+              run: async () => ({ success: true }),
+            };
+          },
+        };
+      },
+      batch: async () => { batchCalls += 1; return []; },
+    },
+  };
+  const response = await call("/api/v1/agent-jobs/job_test-1/execute", { method: "POST", token: mobileToken, body: {} }, testEnv);
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.status, "completed");
+  assert.equal(data.execution, "internal_ai_analysis_only");
+  assert.equal(data.result.includes("Priorities"), true);
+  assert.equal(aiCalls, 1);
+  assert.equal(batchCalls, 1);
+});
+
+test("specialist jobs awaiting approval cannot execute", async () => {
+  const job = {
+    id: "job_pending-1",
+    run_id: "run_test-1",
+    agent_id: "strategist",
+    title: "Draft strategy",
+    description: "Identify priorities.",
+    status: "awaiting_approval",
+    requires_approval: 1,
+    goal: "Prepare a safe launch plan.",
+  };
+  let aiCalls = 0;
+  const testEnv = {
+    ...env,
+    AI: { run: async () => { aiCalls += 1; return { response: "This must not run." }; } },
+    DB: {
+      prepare(sql) {
+        return { bind() { return { first: async () => job }; } };
+      },
+    },
+  };
+  const response = await call("/api/v1/agent-jobs/job_pending-1/execute", { method: "POST", token: mobileToken, body: {} }, testEnv);
+  assert.equal(response.status, 409);
+  assert.equal(aiCalls, 0);
 });
