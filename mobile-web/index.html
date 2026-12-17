@@ -49,9 +49,9 @@
 
     <section class="panel" aria-labelledby="taskTitle">
       <div class="panel-heading"><div><p class="eyebrow">COMMAND CENTER</p><h2 id="taskTitle">Give OMNEX a task</h2></div><span class="mode">DRY RUN</span></div>
-      <textarea id="taskInput" rows="3" maxlength="2000" placeholder="Example: Open the public weather page and summarize the forecast…" disabled></textarea>
+      <textarea id="taskInput" rows="3" maxlength="2000" placeholder="open https://example.com/" disabled></textarea>
       <div class="button-row"><button id="runBtn" class="primary" disabled>Start task</button><button id="stopBtn" class="danger" disabled>Stop agent</button></div>
-      <p class="hint">This build queues dry-run tasks only. It does not click, submit forms, make purchases, send messages, or enter credentials.</p>
+      <p class="hint">Read-only page inspection only. Format: open https://approved-host/path (the host must be allowlisted). No clicks, typing, form submissions, purchases, messages, downloads, or credential entry.</p>
     </section>
 
     <section class="panel" aria-labelledby="activityTitle">
