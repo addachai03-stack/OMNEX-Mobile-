@@ -151,3 +151,53 @@ test("specialist jobs awaiting approval cannot execute", async () => {
   assert.equal(response.status, 409);
   assert.equal(aiCalls, 0);
 });
+
+test("reasoning mode routes to the verified GPT-OSS 120B model", async () => {
+  let selectedModel = "";
+  const testEnv = {
+    ...env,
+    AI: { run: async (model) => { selectedModel = model; return { response: "Reasoned answer." }; } },
+  };
+  const response = await call("/api/v1/chat", {
+    method: "POST",
+    token: mobileToken,
+    body: { messages: [{ role: "user", content: "Check a simple plan." }], routing_mode: "reasoning" },
+  }, testEnv);
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(selectedModel, "@cf/openai/gpt-oss-120b");
+  assert.equal(data.model, "@cf/openai/gpt-oss-120b");
+  assert.equal(data.routing_mode, "reasoning");
+  assert.equal(data.fallback_used, false);
+});
+
+test("router falls back to Gemma when a selected model fails", async () => {
+  const calls = [];
+  const testEnv = {
+    ...env,
+    AI: { run: async (model) => {
+      calls.push(model);
+      if (model === "@cf/openai/gpt-oss-20b") throw new Error("model temporarily unavailable");
+      return { response: "Fallback response." };
+    } },
+  };
+  const response = await call("/api/v1/chat", {
+    method: "POST",
+    token: mobileToken,
+    body: { messages: [{ role: "user", content: "Hello OMNEX." }], routing_mode: "low_latency" },
+  }, testEnv);
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.deepEqual(calls, ["@cf/openai/gpt-oss-20b", "@cf/google/gemma-4-26b-a4b-it"]);
+  assert.equal(data.fallback_used, true);
+  assert.equal(data.model, "@cf/google/gemma-4-26b-a4b-it");
+});
+
+test("unknown AI routing modes are rejected", async () => {
+  const response = await call("/api/v1/chat", {
+    method: "POST",
+    token: mobileToken,
+    body: { messages: [{ role: "user", content: "Hello." }], routing_mode: "unlisted-provider" },
+  });
+  assert.equal(response.status, 422);
+});
