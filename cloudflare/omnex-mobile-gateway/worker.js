@@ -162,7 +162,7 @@ export default {
       await env.DB.prepare("INSERT INTO audit_events(id,run_id,event,detail,created_at) VALUES(?,?, 'run_created', ?, ?)").bind(crypto.randomUUID(),runId,"Autonomy mode: "+mode,now).run();
       return json({run_id:runId,status:"planned",autonomy_mode:mode,jobs},202);
     }
-    const approvalMatch = path.match(/^\\/api\\/v1\\/approvals\\/([a-f0-9-]+)\\/decision$/i);
+    const approvalMatch = path.match(/^\/api\/v1\/approvals\/([a-f0-9-]+)\/decision$/i);
     if (approvalMatch && request.method === "POST") {
       if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
       let data;
