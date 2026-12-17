@@ -95,7 +95,7 @@
     runs.forEach(run=>{
       const card=document.createElement("article");card.className="task";
       const title=document.createElement("strong");title.textContent="Run · "+(run.goal||"Untitled goal");
-      const meta=document.createElement("small");meta.textContent=(run.status||"unknown")+" · "+(run.autonomy_mode||"supervised")+" · "+new Date(Number(run.created_at)*1000).toLocaleString();
+      const meta=document.createElement("small");const modeLabel=run.autonomy_mode==="full"?"legacy full · planning only":run.autonomy_mode==="semi_auto"?"review-first · no execution":"supervised · approval required";meta.textContent=(run.status||"unknown")+" · "+modeLabel+" · "+new Date(Number(run.created_at)*1000).toLocaleString();
       card.append(title,meta);
       const related=jobs.filter(job=>job.run_id===run.id);
       const summary=document.createElement("p");summary.textContent=related.length+" specialist job(s) · "+related.filter(job=>job.status==="awaiting_approval").length+" awaiting approval";card.append(summary);
