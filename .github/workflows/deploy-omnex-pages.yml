@@ -33,6 +33,7 @@ jobs:
         run: |
           node --check mobile-web/app.js
           node --check cloudflare/omnex-mobile-gateway/worker.js
+          node --test tests/test_worker_gateway.mjs
 
       - name: Validate PWA files
         run: |
