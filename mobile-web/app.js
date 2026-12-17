@@ -218,10 +218,11 @@
     try {
       const result = await api("/api/v1/chat", {
         method: "POST",
-        body: JSON.stringify({ messages: state.chatHistory })
+        body: JSON.stringify({ messages: state.chatHistory, routing_mode: $("aiRoutingMode").value })
       });
       if (!result || typeof result.reply !== "string") throw new Error("OMNEX returned an empty reply.");
       state.chatHistory.push({ role: "assistant", content: result.reply });
+      $("brainStatus").textContent = "Routed to " + (result.model || "Workers AI") + " · " + (result.routing_mode || "balanced") + (result.fallback_used ? " · fallback used" : "");
       state.chatHistory = state.chatHistory.slice(-10);
       renderChat();
       speakReply(result.reply);
