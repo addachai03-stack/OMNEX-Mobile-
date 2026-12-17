@@ -232,8 +232,8 @@ export default {
         return json({ error: "Browser task claim failed", detail }, 500);
       }
     }
-    const pollMatch = path.match(/^\/internal\/tasks\/([a-f0-9-]+)$/i);
-    const statusMatch = path.match(/^\/internal\/tasks\/([a-f0-9-]+)\/status$/i);
+    const pollMatch = path.match(/^\/internal\/tasks\/([A-Za-z0-9_-]{1,80})$/);
+    const statusMatch = path.match(/^\/internal\/tasks\/([A-Za-z0-9_-]{1,80})\/status$/);
     if (pollMatch && request.method === "GET") {
       if (!worker()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
       const workerId = (request.headers.get("x-omnex-worker") || "").slice(0, 80);
