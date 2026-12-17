@@ -126,7 +126,8 @@
   });
   $("refreshAgentsBtn").addEventListener("click",refreshAgents);
 
-  window.setInterval(refreshTasks, 5000);\n  window.setInterval(refreshAgents, 10000);
+  window.setInterval(refreshTasks, 5000);
+  window.setInterval(refreshAgents, 10000);
   $("runBtn").addEventListener("click", async () => {
     const text = $("taskInput").value.trim();
     if (!text) { message.textContent = "Enter a task first."; return; }
