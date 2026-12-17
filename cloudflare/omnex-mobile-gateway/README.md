@@ -65,3 +65,8 @@ The scheduled worker uses the private `OMNEX_WORKER_TOKEN` GitHub Actions secret
 The gateway uses the Cloudflare Workers AI binding named `AI`; no third-party provider API key is required. The current chat route uses `@cf/google/gemma-4-26b-a4b-it`, validates a bounded conversation payload, and returns model/provider metadata. The PWA reads the health endpoint's `brain` status before enabling chat. Chat history remains in page memory only. The model can reason and draft, but this chat endpoint cannot execute browser actions or operate external accounts.
 
 Workers AI has a published free allocation of 10,000 Neurons per day. Requests may fail after the free allocation or if the model is temporarily at capacity. See https://developers.cloudflare.com/workers-ai/ and https://developers.cloudflare.com/workers-ai/platform/pricing/.
+
+
+## Specialist analysis execution
+
+Specialist jobs can produce persisted AI work products after owner approval where required. This is bounded internal Workers AI analysis only. Browser automation, connector calls, code commits, purchases, messages and external account changes are not enabled by this endpoint. Browser page inspection remains a separate allowlisted, read-only executor.
