@@ -1,7 +1,6 @@
 """Unit tests for the restricted OMNEX browser worker URL policy."""
 from __future__ import annotations
 
-import ipaddress
 import unittest
 from unittest.mock import patch
 
