@@ -90,6 +90,19 @@
       <div class="agent-control-note"><strong>Execution status</strong><span>0 / 15 deployed · No agent can take independent action yet.</span></div>
     </section>
 
+    <section class="panel" aria-labelledby="orchestrationTitle">
+      <div class="panel-heading"><div><p class="eyebrow">OMNEX ORCHESTRATOR</p><h2 id="orchestrationTitle">Create agent run</h2></div><span class="mode">AI PLANNER</span></div>
+      <label for="agentGoal">Boss ka goal</label>
+      <textarea id="agentGoal" rows="3" maxlength="2000" placeholder="Example: Plan a launch-ready website for my business." disabled></textarea>
+      <label for="autonomyMode">Autonomy mode</label>
+      <select id="autonomyMode" disabled><option value="supervised">Supervised — approval for every step</option><option value="semi_auto">Semi-Auto — low-risk planning can proceed to review</option><option value="full">Full — planning only; external actions remain blocked</option></select>
+      <div class="button-row"><button id="createAgentRunBtn" class="primary" disabled>Create agent plan</button><button id="refreshAgentsBtn" class="secondary" disabled>Refresh</button></div>
+      <p id="agentRunStatus" class="hint">Connect gateway to create a persisted agent plan.</p>
+      <div class="agent-live-block"><h3>RUNS &amp; SPECIALIST JOBS</h3><div id="agentRunList" class="activity"><p class="empty">No agent runs loaded.</p></div></div>
+      <div class="agent-live-block"><h3>APPROVAL INBOX</h3><div id="approvalList" class="activity"><p class="empty">No approvals loaded.</p></div></div>
+      <p class="security-note">Approving a step records your decision only. It does not execute external actions. Specialist roles currently generate plans; independent tool execution is not enabled.</p>
+    </section>
+
     <section class="panel" aria-labelledby="taskTitle">
       <div class="panel-heading"><div><p class="eyebrow">COMMAND CENTER</p><h2 id="taskTitle">Give OMNEX a task</h2></div><span class="mode">DRY RUN</span></div>
       <textarea id="taskInput" rows="3" maxlength="2000" placeholder="open https://example.com/" disabled></textarea>
