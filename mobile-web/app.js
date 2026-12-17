@@ -147,7 +147,7 @@
     button.disabled=true;button.textContent="Working…";
     $("agentRunStatus").textContent="Specialist is producing an internal AI work result. No external action will run.";
     try{
-      const result=await api("/api/v1/agent-jobs/"+encodeURIComponent(id)+"/execute",{method:"POST",body:"{}"});
+      const result=await api("/api/v1/agent-jobs/"+encodeURIComponent(id)+"/execute",{method:"POST",body:JSON.stringify({routing_mode:$("aiRoutingMode").value})});
       $("agentRunStatus").textContent="Specialist analysis completed and saved.";
       if(result&&result.result)$("agentRunStatus").textContent+=" Open the job to review its saved result.";
       await refreshAgents();
