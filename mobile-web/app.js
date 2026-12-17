@@ -87,19 +87,30 @@
   });
   $("refreshBtn").addEventListener("click", refreshTasks);
   const agentNames = {strategist:"Strategist",project_manager:"Project Manager",workflow_designer:"Workflow Designer",web_researcher:"Web Researcher",document_analyst:"Document Analyst",market_analyst:"Market Analyst",architect:"Solution Architect",frontend_builder:"Frontend Builder",backend_engineer:"Backend Engineer",qa_engineer:"QA Engineer",data_analyst:"Data Analyst",security_reviewer:"Security Reviewer",browser_operator:"Browser Operator",integration_operator:"Integration Operator",release_manager:"Release Manager"};
-  const renderAgentData = (data, approvals) => {
+  const renderAgentData = (data, approvals, workforce) => {
     const root=$("agentRunList"); root.replaceChildren();
+    const runs=Array.isArray(data.runs)?data.runs:[];
     const jobs=Array.isArray(data.jobs)?data.jobs:[];
-    if(!jobs.length){const p=document.createElement("p");p.className="empty";p.textContent="No agent jobs yet.";root.append(p);}
-    jobs.forEach(job=>{const row=document.createElement("article");row.className="task";const title=document.createElement("strong");title.textContent=(agentNames[job.agent_id]||job.agent_id)+" · "+job.title;const meta=document.createElement("small");meta.textContent=job.status+" · "+(job.requires_approval?"approval required":"review queue");const desc=document.createElement("p");desc.textContent=job.description;row.append(title,meta,desc);root.append(row);});
+    if(!runs.length){const p=document.createElement("p");p.className="empty";p.textContent="No agent runs loaded.";root.append(p);}
+    runs.forEach(run=>{
+      const card=document.createElement("article");card.className="task";
+      const title=document.createElement("strong");title.textContent="Run · "+(run.goal||"Untitled goal");
+      const meta=document.createElement("small");meta.textContent=(run.status||"unknown")+" · "+(run.autonomy_mode||"supervised")+" · "+new Date(Number(run.created_at)*1000).toLocaleString();
+      card.append(title,meta);
+      const related=jobs.filter(job=>job.run_id===run.id);
+      const summary=document.createElement("p");summary.textContent=related.length+" specialist job(s) · "+related.filter(job=>job.status==="awaiting_approval").length+" awaiting approval";card.append(summary);
+      root.append(card);
+      related.forEach(job=>{const row=document.createElement("article");row.className="task";row.style.marginLeft="12px";const jt=document.createElement("strong");jt.textContent=(agentNames[job.agent_id]||job.agent_id)+" · "+job.title;const jm=document.createElement("small");jm.textContent=job.status+" · "+(job.requires_approval?"approval required":"review queue");const desc=document.createElement("p");desc.textContent=job.description;row.append(jt,jm,desc);root.append(row);});
+    });
     const ar=$("approvalList");ar.replaceChildren();
     const pending=(approvals.approvals||[]).filter(a=>a.decision==="pending");
     if(!pending.length){const p=document.createElement("p");p.className="empty";p.textContent="No pending approvals.";ar.append(p);}
     pending.forEach(a=>{const row=document.createElement("article");row.className="task";const title=document.createElement("strong");title.textContent=(agentNames[a.agent_id]||a.agent_id)+" · "+a.title;const desc=document.createElement("p");desc.textContent=a.description;const buttons=document.createElement("div");buttons.className="button-row";["approved","rejected"].forEach(decision=>{const b=document.createElement("button");b.className=decision==="approved"?"secondary":"danger";b.textContent=decision==="approved"?"Approve":"Reject";b.addEventListener("click",()=>decideApproval(a.id,decision));buttons.append(b);});row.append(title,desc,buttons);ar.append(row);});
+    if(workforce){const status=document.querySelector(".agent-control-note span");if(status)status.textContent=workforce.deployed_agents+" / "+workforce.agents.length+" deployed · "+workforce.note;}
   };
   const refreshAgents = async () => {
     if(!state.connected)return;
-    try{const [data,approvals]=await Promise.all([api("/api/v1/agent-runs"),api("/api/v1/approvals")]);renderAgentData(data,approvals);}
+    try{const [data,approvals,workforce]=await Promise.all([api("/api/v1/agent-runs"),api("/api/v1/approvals"),api("/api/v1/workforce")]);renderAgentData(data,approvals,workforce);}
     catch(error){$("agentRunStatus").textContent="Agent data load failed: "+error.message;}
   };
   const decideApproval = async (id,decision) => {
@@ -115,7 +126,7 @@
   });
   $("refreshAgentsBtn").addEventListener("click",refreshAgents);
 
-  window.setInterval(refreshTasks, 5000);
+  window.setInterval(refreshTasks, 5000);\n  window.setInterval(refreshAgents, 10000);
   $("runBtn").addEventListener("click", async () => {
     const text = $("taskInput").value.trim();
     if (!text) { message.textContent = "Enter a task first."; return; }
