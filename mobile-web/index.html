@@ -49,6 +49,8 @@
 
     <section class="panel" aria-labelledby="brainTitle">
       <div class="panel-heading"><div><p class="eyebrow">OMNEX INTELLIGENCE</p><h2 id="brainTitle">Talk to OMNEX</h2></div><span class="mode">AI BRAIN</span></div>
+      <label for="aiRoutingMode">AI model router</label>
+      <select id="aiRoutingMode" disabled><option value="balanced">Balanced · Gemma 4</option><option value="reasoning">Reasoning focus · GPT-OSS 120B</option><option value="low_latency">Low latency · GLM 4.7 Flash</option><option value="cost_optimized">Cost optimized · Llama 3.2 3B</option></select>
       <div id="chatMessages" class="chat-messages" aria-live="polite"><p class="empty">Connect the gateway and configure the server-side AI key to start a conversation.</p></div>
       <label for="chatInput">Message</label>
       <textarea id="chatInput" rows="3" maxlength="4000" placeholder="Boss, aaj kya plan banayein?" disabled></textarea>
