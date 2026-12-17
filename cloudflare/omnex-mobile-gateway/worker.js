@@ -5,7 +5,7 @@ const STATES = new Set(["running", "completed", "failed", "stopped"]);
 const AI_MODELS = {
   balanced: { model: "@cf/google/gemma-4-26b-a4b-it", max_tokens: 700, temperature: 0.35 },
   reasoning: { model: "@cf/openai/gpt-oss-120b", max_tokens: 1100, temperature: 0.2 },
-  low_latency: { model: "@cf/zai-org/glm-4.7-flash", max_tokens: 550, temperature: 0.3 },
+  low_latency: { model: "@cf/openai/gpt-oss-20b", max_tokens: 550, temperature: 0.3 },
   cost_optimized: { model: "@cf/meta/llama-3.2-3b-instruct", max_tokens: 450, temperature: 0.3 },
 };
 async function routedAI(env, mode, request) {
