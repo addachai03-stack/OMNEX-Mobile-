@@ -106,8 +106,8 @@ export default {
         ["architect","Solution Architect","build"],["frontend_builder","Frontend Builder","build"],["backend_engineer","Backend Engineer","build"],["qa_engineer","QA Engineer","build"],
         ["data_analyst","Data Analyst","analysis"],["security_reviewer","Security Reviewer","analysis"],
         ["browser_operator","Browser Operator","system"],["integration_operator","Integration Operator","system"],["release_manager","Release Manager","system"]
-      ].map(([id,name,group])=>({id,name,group,execution:"planner_only"}));
-      return json({agents, deployed_agents:0, execution_mode:"planning_only", note:"These are logical specialist roles. Independent tool execution is not enabled."});
+      ].map(([id,name,group])=>({id,name,group,execution:"internal_ai_analysis"}));
+      return json({agents, deployed_agents:0, execution_mode:"internal_ai_analysis", note:"Specialists can generate persisted internal AI analysis after required approval. External tools and account actions are not enabled."});
     }
     if (path === "/api/v1/agent-runs" && request.method === "GET") {
       if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
@@ -244,7 +244,7 @@ export default {
         env.DB.prepare("UPDATE agent_jobs SET status=?,updated_at=? WHERE id=? AND status='awaiting_approval'").bind(data.decision==="approved"?"approved_for_review":"rejected",now,decided.job_id),
         env.DB.prepare("INSERT INTO audit_events(id,job_id,event,detail,created_at) VALUES(?,?,?, ?, ?)").bind(crypto.randomUUID(),decided.job_id,"approval_"+data.decision,reason,now)
       ]);
-      return json({status:data.decision,job_id:decided.job_id,execution:"not_started",note:"Approval records permission for a future execution adapter; no external action was performed."});
+      return json({status:data.decision,job_id:decided.job_id,execution:"not_started",note:"Approval permits the owner to run internal AI analysis for this job; no external action was performed."});
     }
     if (path === "/api/v1/audit" && request.method === "GET") {
       if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
