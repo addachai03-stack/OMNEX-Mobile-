@@ -126,7 +126,8 @@ export default {
       let data;
       try { data = await body(request, 6000); } catch(e) { return json({error:"Invalid JSON request"},400); }
       const goal = typeof data.goal === "string" ? data.goal.trim() : "";
-      const mode = ["supervised","semi_auto","full"].includes(data.autonomy_mode) ? data.autonomy_mode : "supervised";
+      const mode = data.autonomy_mode ?? "supervised";
+      if (!["supervised","semi_auto"].includes(mode)) return json({error:"Unsupported autonomy mode. Full autonomy is not enabled; choose supervised or semi_auto review mode."},422);
       if (!goal || goal.length > 2000) return json({error:"goal must contain 1–2000 characters"},422);
       const allowed = ["strategist","project_manager","workflow_designer","web_researcher","document_analyst","market_analyst","architect","frontend_builder","backend_engineer","qa_engineer","data_analyst","security_reviewer","browser_operator","integration_operator","release_manager"];
       let plan;
@@ -170,15 +171,21 @@ export default {
       if (!["approved","rejected"].includes(data.decision)) return json({error:"decision must be approved or rejected"},422);
       const reason=typeof data.reason==="string"?data.reason.slice(0,500):"";
       const now=Math.floor(Date.now()/1000);
-      const approval=await env.DB.prepare("SELECT * FROM approvals WHERE id=?").bind(approvalMatch[1]).first();
-      if(!approval) return json({error:"Approval not found"},404);
-      if(approval.decision!=="pending") return json({error:"This approval has already been decided"},409);
+      const decided=await env.DB.prepare("UPDATE approvals SET decision=?,reason=?,updated_at=? WHERE id=? AND decision='pending' RETURNING job_id").bind(data.decision,reason,now,approvalMatch[1]).first();
+      if(!decided) {
+        const exists=await env.DB.prepare("SELECT id FROM approvals WHERE id=?").bind(approvalMatch[1]).first();
+        return exists?json({error:"This approval has already been decided"},409):json({error:"Approval not found"},404);
+      }
       await env.DB.batch([
-        env.DB.prepare("UPDATE approvals SET decision=?,reason=?,updated_at=? WHERE id=? AND decision='pending'").bind(data.decision,reason,now,approvalMatch[1]),
-        env.DB.prepare("UPDATE agent_jobs SET status=?,updated_at=? WHERE id=? AND status='awaiting_approval'").bind(data.decision==="approved"?"approved_for_review":"rejected",now,approval.job_id),
-        env.DB.prepare("INSERT INTO audit_events(id,job_id,event,detail,created_at) VALUES(?,?,?, ?, ?)").bind(crypto.randomUUID(),approval.job_id,"approval_"+data.decision,reason,now)
+        env.DB.prepare("UPDATE agent_jobs SET status=?,updated_at=? WHERE id=? AND status='awaiting_approval'").bind(data.decision==="approved"?"approved_for_review":"rejected",now,decided.job_id),
+        env.DB.prepare("INSERT INTO audit_events(id,job_id,event,detail,created_at) VALUES(?,?,?, ?, ?)").bind(crypto.randomUUID(),decided.job_id,"approval_"+data.decision,reason,now)
       ]);
-      return json({status:data.decision,job_id:approval.job_id,execution:"not_started",note:"Approval records permission for a future execution adapter; no external action was performed."});
+      return json({status:data.decision,job_id:decided.job_id,execution:"not_started",note:"Approval records permission for a future execution adapter; no external action was performed."});
+    }
+    if (path === "/api/v1/audit" && request.method === "GET") {
+      if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
+      const rows = await env.DB.prepare("SELECT id, run_id, job_id, event, detail, created_at FROM audit_events ORDER BY created_at DESC LIMIT 100").all();
+      return json({ events: rows.results || [] });
     }
     if (path === "/api/v1/tasks" && request.method === "GET") {
       if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
@@ -209,16 +216,21 @@ export default {
     }
     if (path === "/internal/claim" && request.method === "POST") {
       if (!worker()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
-      const workerId = (request.headers.get("x-omnex-worker") || "worker").slice(0, 80);
-      const now = Math.floor(Date.now() / 1000);
-      const staleBefore = now - 900;
-      await env.DB.prepare("UPDATE tasks SET status='stopped',summary='Worker lease expired after stop request',updated_at=? WHERE status='running' AND stop_requested=1 AND updated_at<?")
-        .bind(now, staleBefore).run();
-      await env.DB.prepare("UPDATE tasks SET status='queued',worker_id=NULL,summary='Worker lease expired; requeued for retry',updated_at=? WHERE status='running' AND stop_requested=0 AND updated_at<?")
-        .bind(now, staleBefore).run();
-      const row = await env.DB.prepare("UPDATE tasks SET status='running',worker_id=?,updated_at=? WHERE id=(SELECT id FROM tasks WHERE status='queued' ORDER BY created_at ASC LIMIT 1) AND status='queued' RETURNING *")
-        .bind(workerId, now).first();
-      return json({ task: row ? task(row) : null });
+      try {
+        const workerId = (request.headers.get("x-omnex-worker") || "worker").slice(0, 80);
+        const now = Math.floor(Date.now() / 1000);
+        const staleBefore = now - 900;
+        await env.DB.prepare("UPDATE tasks SET status='stopped',summary='Worker lease expired after stop request',updated_at=? WHERE status='running' AND stop_requested=1 AND updated_at<?")
+          .bind(now, staleBefore).run();
+        await env.DB.prepare("UPDATE tasks SET status='queued',worker_id=NULL,summary='Worker lease expired; requeued for retry',updated_at=? WHERE status='running' AND stop_requested=0 AND updated_at<?")
+          .bind(now, staleBefore).run();
+        const row = await env.DB.prepare("UPDATE tasks SET status='running',worker_id=?,updated_at=? WHERE id=(SELECT id FROM tasks WHERE status='queued' ORDER BY created_at ASC LIMIT 1) AND status='queued' RETURNING *")
+          .bind(workerId, now).first();
+        return json({ task: row ? task(row) : null });
+      } catch (error) {
+        const detail = String(error && error.message ? error.message : error).slice(0, 400);
+        return json({ error: "Browser task claim failed", detail }, 500);
+      }
     }
     const pollMatch = path.match(/^\/internal\/tasks\/([a-f0-9-]+)$/i);
     const statusMatch = path.match(/^\/internal\/tasks\/([a-f0-9-]+)\/status$/i);
