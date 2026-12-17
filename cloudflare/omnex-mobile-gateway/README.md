@@ -24,7 +24,7 @@ Do not commit either token, put them in the PWA source, or expose the worker tok
 
 Mobile bearer token:
 - `GET /api/v1/health`
-- `POST /api/v1/chat` with a bounded `messages` array (requires the `AI` Workers AI binding)
+- `POST /api/v1/chat` with a bounded `messages` array and optional `routing_mode` (`balanced`, `reasoning`, `low_latency`, `cost_optimized`) (requires the `AI` Workers AI binding)
 - `GET /api/v1/tasks`
 - `POST /api/v1/tasks` with `{"text":"...","mode":"dry-run"}`
 - `POST /api/v1/stop`
@@ -70,3 +70,8 @@ Workers AI has a published free allocation of 10,000 Neurons per day. Requests m
 ## Specialist analysis execution
 
 Specialist jobs can produce persisted AI work products after owner approval where required. This is bounded internal Workers AI analysis only. Browser automation, connector calls, code commits, purchases, messages and external account changes are not enabled by this endpoint. Browser page inspection remains a separate allowlisted, read-only executor.
+
+
+## AI model routing
+
+The gateway routes chat requests across Cloudflare-hosted Workers AI models: Gemma 4 for balanced use, GPT-OSS 120B for reasoning, GLM-4.7-Flash for low latency, and Llama 3.2 3B for cost-optimized requests. Non-default routes fall back to Gemma 4 if the selected model errors. The router reports the selected model, requested mode and whether fallback was used. Workers AI usage remains subject to account quotas and any applicable charges after included allocation.
