@@ -259,8 +259,8 @@
       try { recognition.start(); } catch (error) { $("voiceStatus").textContent = "Could not start microphone: " + error.message; }
     });
   } else {
-    $("voiceInputBtn").textContent = "Voice unavailable";
-    $("voiceStatus").textContent = "This browser does not expose speech recognition. You can still type messages.";
+    $("voiceInputBtn").textContent = "Use keyboard mic";
+    $("voiceStatus").textContent = "Speech recognition is unavailable in this browser. Tap the microphone on the iPhone keyboard to dictate into the message box.";
   }
   $("voiceOutputBtn").addEventListener("click", () => {
     if (!("speechSynthesis" in window)) return;
