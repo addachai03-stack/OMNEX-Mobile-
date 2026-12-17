@@ -1,6 +1,6 @@
 (() => {
   const $ = (id) => document.getElementById(id);
-  const state = { baseUrl: "", token: "", connected: false, refreshing: false, installPrompt: null, brainReady: false, chatHistory: [], chatSending: false };
+  const state = { baseUrl: "", token: "", connected: false, refreshing: false, installPrompt: null, brainReady: false, chatHistory: [], chatSending: false, voiceOutputEnabled: false, recognition: null };
   $("serverUrl").value = "https://omnex-mobile-gateway.addachai03.workers.dev";
   const badge = $("connectionBadge");
   const message = $("connectionMessage");
@@ -12,6 +12,8 @@
     ["taskInput","runBtn","stopBtn","refreshBtn","disconnectBtn","agentGoal","autonomyMode","createAgentRunBtn","refreshAgentsBtn"].forEach(id => $(id).disabled = !yes);
     $("chatInput").disabled = !yes || !state.brainReady;
     $("sendChatBtn").disabled = !yes || !state.brainReady || state.chatSending;
+    $("voiceInputBtn").disabled = !yes || !state.brainReady || !(window.SpeechRecognition || window.webkitSpeechRecognition);
+    $("voiceOutputBtn").disabled = !yes || !("speechSynthesis" in window);
     $("connectBtn").disabled = false;
   };
   const api = async (path, options = {}) => {
@@ -74,6 +76,9 @@
     }
   });
   $("disconnectBtn").addEventListener("click", () => {
+    if(state.recognition){try{state.recognition.stop();}catch(_){}}
+    if("speechSynthesis" in window)window.speechSynthesis.cancel();
+    state.voiceOutputEnabled=false;$("voiceOutputBtn").textContent="Voice replies: OFF";$("voiceOutputBtn").setAttribute("aria-pressed","false");
     clearCredentials(); renderTasks([]);
     setConnected(false, "Disconnected. Access token cleared from page memory.");
   });
@@ -100,7 +105,19 @@
       const related=jobs.filter(job=>job.run_id===run.id);
       const summary=document.createElement("p");summary.textContent=related.length+" specialist job(s) · "+related.filter(job=>job.status==="awaiting_approval").length+" awaiting approval";card.append(summary);
       root.append(card);
-      related.forEach(job=>{const row=document.createElement("article");row.className="task";row.style.marginLeft="12px";const jt=document.createElement("strong");jt.textContent=(agentNames[job.agent_id]||job.agent_id)+" · "+job.title;const jm=document.createElement("small");jm.textContent=job.status+" · "+(job.requires_approval?"approval required":"review queue");const desc=document.createElement("p");desc.textContent=job.description;row.append(jt,jm,desc);root.append(row);});
+      related.forEach(job=>{
+        const row=document.createElement("article");row.className="task";row.style.marginLeft="12px";
+        const jt=document.createElement("strong");jt.textContent=(agentNames[job.agent_id]||job.agent_id)+" · "+job.title;
+        const jm=document.createElement("small");jm.textContent=job.status+" · "+(job.requires_approval?"approval-gated":"review-first");
+        const desc=document.createElement("p");desc.textContent=job.description;row.append(jt,jm,desc);
+        if(job.status==="ready_for_review"||job.status==="approved_for_review"){
+          const run=document.createElement("button");run.className="secondary";run.textContent="Run specialist analysis";
+          run.disabled=!state.connected||!state.brainReady;
+          run.addEventListener("click",()=>executeSpecialistJob(job.id,run));row.append(run);
+        }
+        if(job.result){const output=document.createElement("p");output.className="specialist-result";output.textContent=job.result;row.append(output);}
+        root.append(row);
+      });
     });
     const ar=$("approvalList");ar.replaceChildren();
     const pending=(approvals.approvals||[]).filter(a=>a.decision==="pending");
@@ -123,6 +140,20 @@
     if(!state.connected)return;
     try{const [data,approvals,workforce,audit]=await Promise.all([api("/api/v1/agent-runs"),api("/api/v1/approvals"),api("/api/v1/workforce"),api("/api/v1/audit")]);renderAgentData(data,approvals,workforce);renderAudit(audit.events);}
     catch(error){$("agentRunStatus").textContent="Agent data load failed: "+error.message;}
+  };
+  const executeSpecialistJob = async (id,button) => {
+    if(!state.connected||!state.brainReady)return;
+    button.disabled=true;button.textContent="Working…";
+    $("agentRunStatus").textContent="Specialist is producing an internal AI work result. No external action will run.";
+    try{
+      const result=await api("/api/v1/agent-jobs/"+encodeURIComponent(id)+"/execute",{method:"POST",body:"{}"});
+      $("agentRunStatus").textContent="Specialist analysis completed and saved.";
+      if(result&&result.result)$("agentRunStatus").textContent+=" Open the job to review its saved result.";
+      await refreshAgents();
+    }catch(error){
+      $("agentRunStatus").textContent="Specialist execution: "+error.message;
+      button.disabled=false;button.textContent="Retry specialist analysis";
+    }
   };
   const decideApproval = async (id,decision) => {
     try{const result=await api("/api/v1/approvals/"+id+"/decision",{method:"POST",body:JSON.stringify({decision})});$("agentRunStatus").textContent=decision==="approved"?"Approval recorded. No external action executed.":"Request rejected.";await refreshAgents();}
@@ -193,6 +224,7 @@
       state.chatHistory.push({ role: "assistant", content: result.reply });
       state.chatHistory = state.chatHistory.slice(-10);
       renderChat();
+      speakReply(result.reply);
     } catch (error) {
       const notice = document.createElement("p");
       notice.className = "hint";
@@ -203,6 +235,46 @@
       $("sendChatBtn").disabled = !state.connected || !state.brainReady;
     }
   });
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SpeechRecognition) {
+    $("voiceInputBtn").disabled = true;
+    $("voiceInputBtn").addEventListener("click", () => {
+      if (!state.connected || !state.brainReady) return;
+      if (state.recognition) { try { state.recognition.stop(); } catch (_) {} }
+      const recognition = new SpeechRecognition();
+      state.recognition = recognition;
+      recognition.lang = "hi-IN";
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      recognition.onstart = () => { $("voiceInputBtn").textContent = "Listening…"; $("voiceStatus").textContent = "Listening. Speak now."; };
+      recognition.onresult = event => {
+        const transcript = event.results?.[0]?.[0]?.transcript || "";
+        if (transcript) $("chatInput").value = ($("chatInput").value.trim() + " " + transcript).trim();
+        $("voiceStatus").textContent = transcript ? "Voice captured. Review the text, then tap Send message." : "No speech was captured.";
+      };
+      recognition.onerror = event => { $("voiceStatus").textContent = "Voice input error: " + (event.error || "unknown"); };
+      recognition.onend = () => { $("voiceInputBtn").textContent = "Tap to speak"; state.recognition = null; };
+      try { recognition.start(); } catch (error) { $("voiceStatus").textContent = "Could not start microphone: " + error.message; }
+    });
+  } else {
+    $("voiceInputBtn").textContent = "Voice unavailable";
+    $("voiceStatus").textContent = "This browser does not expose speech recognition. You can still type messages.";
+  }
+  $("voiceOutputBtn").addEventListener("click", () => {
+    if (!("speechSynthesis" in window)) return;
+    state.voiceOutputEnabled = !state.voiceOutputEnabled;
+    $("voiceOutputBtn").textContent = "Voice replies: " + (state.voiceOutputEnabled ? "ON" : "OFF");
+    $("voiceOutputBtn").setAttribute("aria-pressed", String(state.voiceOutputEnabled));
+    if (!state.voiceOutputEnabled) window.speechSynthesis.cancel();
+    $("voiceStatus").textContent = state.voiceOutputEnabled ? "Spoken replies enabled on this device." : "Spoken replies disabled.";
+  });
+  const speakReply = text => {
+    if (!state.voiceOutputEnabled || !("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(String(text).slice(0, 1800));
+    utterance.lang = "hi-IN"; utterance.rate = 1;
+    window.speechSynthesis.speak(utterance);
+  };
   $("chatInput").addEventListener("keydown", event => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
