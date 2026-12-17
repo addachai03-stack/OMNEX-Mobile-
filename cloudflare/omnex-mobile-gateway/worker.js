@@ -98,6 +98,88 @@ export default {
         return json({ error: "Cloudflare AI request failed or its free daily allowance is unavailable. Please retry later." }, 502);
       }
     }
+    if (path === "/api/v1/workforce" && request.method === "GET") {
+      if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
+      const agents = [
+        ["strategist","Strategist","planning"],["project_manager","Project Manager","planning"],["workflow_designer","Workflow Designer","planning"],
+        ["web_researcher","Web Researcher","research"],["document_analyst","Document Analyst","research"],["market_analyst","Market Analyst","research"],
+        ["architect","Solution Architect","build"],["frontend_builder","Frontend Builder","build"],["backend_engineer","Backend Engineer","build"],["qa_engineer","QA Engineer","build"],
+        ["data_analyst","Data Analyst","analysis"],["security_reviewer","Security Reviewer","analysis"],
+        ["browser_operator","Browser Operator","system"],["integration_operator","Integration Operator","system"],["release_manager","Release Manager","system"]
+      ].map(([id,name,group])=>({id,name,group,execution:"planner_only"}));
+      return json({agents, deployed_agents:0, execution_mode:"planning_only", note:"These are logical specialist roles. Independent tool execution is not enabled."});
+    }
+    if (path === "/api/v1/agent-runs" && request.method === "GET") {
+      if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
+      const runs = await env.DB.prepare("SELECT * FROM agent_runs ORDER BY created_at DESC LIMIT 30").all();
+      const jobs = await env.DB.prepare("SELECT * FROM agent_jobs ORDER BY created_at ASC LIMIT 200").all();
+      return json({runs:runs.results||[], jobs:jobs.results||[]});
+    }
+    if (path === "/api/v1/approvals" && request.method === "GET") {
+      if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
+      const rows = await env.DB.prepare("SELECT a.*, j.agent_id, j.title, j.description, j.run_id FROM approvals a JOIN agent_jobs j ON j.id=a.job_id ORDER BY a.created_at DESC LIMIT 100").all();
+      return json({approvals:rows.results||[]});
+    }
+    if (path === "/api/v1/agent-runs" && request.method === "POST") {
+      if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
+      if (!env.AI) return json({error:"AI Brain is unavailable."},503);
+      let data;
+      try { data = await body(request, 6000); } catch(e) { return json({error:"Invalid JSON request"},400); }
+      const goal = typeof data.goal === "string" ? data.goal.trim() : "";
+      const mode = ["supervised","semi_auto","full"].includes(data.autonomy_mode) ? data.autonomy_mode : "supervised";
+      if (!goal || goal.length > 2000) return json({error:"goal must contain 1–2000 characters"},422);
+      const allowed = ["strategist","project_manager","workflow_designer","web_researcher","document_analyst","market_analyst","architect","frontend_builder","backend_engineer","qa_engineer","data_analyst","security_reviewer","browser_operator","integration_operator","release_manager"];
+      let plan;
+      try {
+        const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
+          messages:[
+            {role:"system",content:"You are OMNEX's task planner. Convert the user's goal into 2 to 5 small, ordered specialist work items. Return ONLY valid JSON: {\"steps\":[{\"agent_id\":\"one allowed id\",\"title\":\"short title\",\"description\":\"specific bounded work\"}]}. Allowed agent_id values: "+allowed.join(", ")+". Do not claim external actions. These are planning/research work descriptions only. Never request credentials, payments, sending messages, deleting data, or changing accounts."},
+            {role:"user",content:goal}
+          ],max_tokens:500,temperature:0.2
+        });
+        let raw = typeof result?.response === "string" ? result.response : result?.choices?.[0]?.message?.content;
+        const match = typeof raw === "string" ? raw.match(/\{[\s\S]*\}/) : null;
+        plan = match ? JSON.parse(match[0]) : null;
+      } catch(e) { plan = null; }
+      if (!plan || !Array.isArray(plan.steps)) {
+        plan = {steps:[{agent_id:"strategist",title:"Clarify goal and success criteria",description:"Break the request into bounded objectives and acceptance criteria."},{agent_id:"project_manager",title:"Sequence the work",description:"Identify dependencies, milestones and safe next steps."},{agent_id:"qa_engineer",title:"Review the plan",description:"Check completeness, risks and verifiable outcomes."}]};
+      }
+      const steps = plan.steps.filter(s=>s && allowed.includes(s.agent_id) && typeof s.title==="string" && typeof s.description==="string").slice(0,5);
+      if (!steps.length) return json({error:"Planner did not return valid specialist steps. Please retry."},502);
+      const runId=crypto.randomUUID(), now=Math.floor(Date.now()/1000);
+      await env.DB.prepare("INSERT INTO agent_runs(id,goal,status,autonomy_mode,created_at,updated_at) VALUES(?,?,'planned',?,?,?)").bind(runId,goal,mode,now,now).run();
+      const jobs=[], batch=[];
+      for (const step of steps) {
+        const jobId=crypto.randomUUID();
+        const needsApproval = mode==="supervised" || ["frontend_builder","backend_engineer","browser_operator","integration_operator","release_manager","security_reviewer"].includes(step.agent_id);
+        const status=needsApproval?"awaiting_approval":"ready_for_review";
+        jobs.push({id:jobId,agent_id:step.agent_id,title:step.title,description:step.description,status,requires_approval:needsApproval});
+        batch.push(env.DB.prepare("INSERT INTO agent_jobs(id,run_id,agent_id,title,description,status,requires_approval,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)").bind(jobId,runId,step.agent_id,step.title,step.description,status,needsApproval?1:0,now,now));
+        if(needsApproval) batch.push(env.DB.prepare("INSERT INTO approvals(id,job_id,decision,reason,created_at,updated_at) VALUES(?,?,'pending','',?,?)").bind(crypto.randomUUID(),jobId,now,now));
+        batch.push(env.DB.prepare("INSERT INTO audit_events(id,run_id,job_id,event,detail,created_at) VALUES(?,?,?,'job_planned',?,?)").bind(crypto.randomUUID(),runId,jobId,"Assigned to "+step.agent_id,now));
+      }
+      await env.DB.batch(batch);
+      await env.DB.prepare("INSERT INTO audit_events(id,run_id,event,detail,created_at) VALUES(?,?, 'run_created', ?, ?)").bind(crypto.randomUUID(),runId,"Autonomy mode: "+mode,now).run();
+      return json({run_id:runId,status:"planned",autonomy_mode:mode,jobs},202);
+    }
+    const approvalMatch = path.match(/^\\/api\\/v1\\/approvals\\/([a-f0-9-]+)\\/decision$/i);
+    if (approvalMatch && request.method === "POST") {
+      if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
+      let data;
+      try { data=await body(request,2000); } catch(e) { return json({error:"Invalid JSON request"},400); }
+      if (!["approved","rejected"].includes(data.decision)) return json({error:"decision must be approved or rejected"},422);
+      const reason=typeof data.reason==="string"?data.reason.slice(0,500):"";
+      const now=Math.floor(Date.now()/1000);
+      const approval=await env.DB.prepare("SELECT * FROM approvals WHERE id=?").bind(approvalMatch[1]).first();
+      if(!approval) return json({error:"Approval not found"},404);
+      if(approval.decision!=="pending") return json({error:"This approval has already been decided"},409);
+      await env.DB.batch([
+        env.DB.prepare("UPDATE approvals SET decision=?,reason=?,updated_at=? WHERE id=? AND decision='pending'").bind(data.decision,reason,now,approvalMatch[1]),
+        env.DB.prepare("UPDATE agent_jobs SET status=?,updated_at=? WHERE id=? AND status='awaiting_approval'").bind(data.decision==="approved"?"approved_for_review":"rejected",now,approval.job_id),
+        env.DB.prepare("INSERT INTO audit_events(id,job_id,event,detail,created_at) VALUES(?,?,?, ?, ?)").bind(crypto.randomUUID(),approval.job_id,"approval_"+data.decision,reason,now)
+      ]);
+      return json({status:data.decision,job_id:approval.job_id,execution:"not_started",note:"Approval records permission for a future execution adapter; no external action was performed."});
+    }
     if (path === "/api/v1/tasks" && request.method === "GET") {
       if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
       const result = await env.DB.prepare("SELECT * FROM tasks ORDER BY created_at DESC LIMIT 100").all();
