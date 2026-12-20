@@ -16,7 +16,8 @@ The `tasks` table and index are provisioned from `schema.sql`.
 
 - `DB`: D1 database binding.
 - `OMNEX_GATEWAY_TOKEN`: secret text binding for the PWA.
-- `OMNEX_WORKER_TOKEN`: separate secret text binding for the private worker.\n- `OMNEX_BROWSER_ALLOWED_HOSTS`: comma-separated exact hostnames accepted for action proposals (plain-text Worker variable; use the same allowlist as the Actions variable).
+- `OMNEX_WORKER_TOKEN`: separate secret text binding for the private worker.
+- `OMNEX_BROWSER_ALLOWED_HOSTS`: comma-separated exact hostnames accepted for action proposals (plain-text Worker variable; use the same allowlist as the Actions variable).
 
 Do not commit either token, put them in the PWA source, or expose the worker token to browser JavaScript.
 
