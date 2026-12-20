@@ -463,3 +463,14 @@ test("worker may pause a browser task for owner confirmation without marking it 
   assert.equal(saved[0], "needs_confirmation");
   assert.equal(saved[2], 0);
 });
+
+test("browser action API blocks Enter key proposals", async () => {
+  const testEnv = { ...env, OMNEX_BROWSER_ALLOWED_HOSTS: "example.com" };
+  const response = await call("/internal/browser-action-proposals", {
+    method: "POST", token: workerToken, body: {
+      action: "press", url: "https://example.com/", target: "Search",
+      target_role: "searchbox", value: "enter"
+    }
+  }, testEnv);
+  assert.equal(response.status, 422);
+});
