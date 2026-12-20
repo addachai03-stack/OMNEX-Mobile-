@@ -27,5 +27,6 @@ jobs:
           node --check cloudflare/omnex-mobile-gateway/worker.js
           node --check mobile-web/app.js
           python -m py_compile mobile-gateway/github_operator_worker.py
+          python -m unittest discover -s tests -p 'test_github_operator_worker.py' -v
       - name: Gateway security and routing tests
         run: node --test tests/test_worker_gateway.mjs
