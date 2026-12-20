@@ -8,12 +8,12 @@ on:
     paths:
       - "mobile-gateway/**"
       - "deploy/freefall-brain/**"
-      - "mobile-web/**"
+      - "mobile-web/**"\n      - "cloudflare/omnex-mobile-gateway/**"
       - "tests/test_mobile_gateway.py"
       - "tests/test_mobile_worker.py"
       - "tests/test_freefall_bridge.py"
       - "tests/test_mobile_action_policy.py"
-      - "tests/test_freefall_action_mapper.py"
+      - "tests/test_freefall_action_mapper.py"\n      - "tests/test_worker_gateway.mjs"
       - ".github/workflows/mobile-tests.yml"
   workflow_dispatch:
 
@@ -45,3 +45,8 @@ jobs:
         run: |
           python -m unittest discover -s tests -p "test_mobile_action_policy.py" -v
           python -m unittest discover -s tests -p "test_freefall_action_mapper.py" -v
+
+      - name: Test Cloudflare browser action proposal routes
+        run: |
+          node --check cloudflare/omnex-mobile-gateway/worker.js
+          node --test tests/test_worker_gateway.mjs
