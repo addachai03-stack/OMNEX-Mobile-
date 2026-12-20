@@ -431,7 +431,18 @@ test("worker may pause a browser task for owner confirmation without marking it 
                 }
                 if (sql.includes("UPDATE tasks SET status")) {
                   saved = args;
-                  return { id: "task-confirm-1", status: args[0], verified: args[2] ? 1 : 0 };
+                  return {
+                    id: "task-confirm-1",
+                    text: "open https://example.com then find the contact page",
+                    mode: "dry-run",
+                    status: args[0],
+                    summary: args[1],
+                    created_at: 1,
+                    updated_at: args[3],
+                    worker_id: "worker-1",
+                    stop_requested: 0,
+                    verified: args[2],
+                  };
                 }
                 return null;
               },
