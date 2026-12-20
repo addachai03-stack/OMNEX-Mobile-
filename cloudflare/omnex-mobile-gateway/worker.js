@@ -360,11 +360,11 @@ export default {
       if (!worker()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
       if (!env.AI) return json({ error: "Workers AI planner is unavailable" }, 503);
       let data;
-      try { data = await body(request, 18000); } catch (e) { return json({ error: "Invalid JSON request" }, 400); }
+      try { data = await body(request, 24000); } catch (e) { return json({ error: "Invalid JSON request" }, 400); }
       const taskText = typeof data.task_text === "string" ? data.task_text.trim() : "";
       const pageText = typeof data.page_text === "string" ? data.page_text.slice(0, 8000) : "";
-      const targets = Array.isArray(data.targets) ? data.targets.slice(0, 80) : [];
-      if (!taskText || taskText.length > 2000 || !Array.isArray(data.targets) || targets.length > 80) {
+      const targets = Array.isArray(data.targets) ? data.targets.slice(0, 40) : [];
+      if (!taskText || taskText.length > 2000 || !Array.isArray(data.targets) || targets.length > 40) {
         return json({ error: "task_text and at most 80 visible targets are required" }, 422);
       }
       const safeTargets = [];
