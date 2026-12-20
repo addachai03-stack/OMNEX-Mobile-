@@ -75,3 +75,14 @@ Specialist jobs can produce persisted AI work products after owner approval wher
 ## AI model routing
 
 The gateway routes chat requests across Cloudflare-hosted Workers AI models: Llama 3.2 3B is the default cost-optimized route, Gemma 4 is balanced, GPT-OSS 20B is low latency, and GPT-OSS 120B is for reasoning. Balanced, low-latency and reasoning routes fall back to Gemma 4 if the selected model errors; the cost-optimized route fails closed rather than silently switching to a larger model. The router reports the selected model, requested mode and whether fallback was used. Workers AI usage remains subject to account quotas and any applicable charges after included allocation.
+
+
+## Approval-gated GitHub Operator (Phase 2)
+
+The mobile console can submit new UTF-8 file proposals for the fixed repository `addachai03-stack/OMNEX-Mobile-`. Every proposal is stored in D1 with status `awaiting_approval`; it cannot be claimed by the private worker until the owner explicitly approves it in the PWA.
+
+The first mobile UI supports **new-file proposals**. The gateway also accepts update proposals when the owner supplies the current 40-character Git blob SHA. Allowed paths are restricted to `mobile-web/`, `cloudflare/omnex-mobile-gateway/`, `tests/` and `docs/`. GitHub workflow files, secret/environment/credential paths, traversal paths and files over 45,000 characters are blocked.
+
+The GitHub Actions workflow `.github/workflows/omnex-github-operator.yml` runs on a five-minute schedule after it is present on the default branch, and can also be manually dispatched. It requires the existing `OMNEX_WORKER_TOKEN` Actions secret. It uses the run-scoped `GITHUB_TOKEN` with `contents: write` and `pull-requests: write`, processes at most one approved request, creates a unique branch and opens a **draft pull request** against `main`. It never merges, deploys, or writes directly to `main`.
+
+The worker checks update SHAs to detect stale proposals, rejects create-file requests if the target already exists, and records completion/failure through the private gateway endpoint. No GitHub token is exposed to the PWA or committed to the repository. The D1 migration is `migrations/0002_github_operator.sql`.

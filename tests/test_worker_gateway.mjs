@@ -233,3 +233,85 @@ test("cost-optimized route fails closed instead of silently selecting a larger m
   assert.equal(response.status, 502);
   assert.deepEqual(calls, ["@cf/meta/llama-3.2-3b-instruct"]);
 });
+
+test("GitHub change proposals require the authenticated owner", async () => {
+  const response = await call("/api/v1/github-operator/requests", { method: "POST", body: { operation: "create_file", path: "docs/test.md", title: "Test", commit_message: "Add test", content: "safe" } });
+  assert.equal(response.status, 401);
+});
+
+test("GitHub Operator blocks workflow and secret paths", async () => {
+  for (const path of [".github/workflows/evil.yml", "docs/.env", "mobile-web/secrets.txt", "../docs/escape.md"]) {
+    const response = await call("/api/v1/github-operator/requests", {
+      method: "POST", token: mobileToken,
+      body: { operation: "create_file", path, title: "Blocked", commit_message: "Blocked", content: "x" },
+    });
+    assert.equal(response.status, 422, path);
+  }
+});
+
+test("GitHub Operator accepts a bounded proposal and stores it as awaiting approval", async () => {
+  let inserted = null;
+  const testEnv = {
+    ...env,
+    DB: {
+      prepare(sql) {
+        return { bind(...args) { return { run: async () => { if (sql.includes("INSERT INTO github_operator_requests")) inserted = args; return { success: true }; } }; } };
+      },
+    },
+  };
+  const response = await call("/api/v1/github-operator/requests", {
+    method: "POST", token: mobileToken,
+    body: { operation: "create_file", path: "docs/proposal.md", title: "Add proposal", commit_message: "Add proposal file", content: "# Proposal", base_ref: "main" },
+  }, testEnv);
+  assert.equal(response.status, 202);
+  assert.ok(inserted);
+  assert.equal(inserted[1], "create_file");
+  assert.equal(inserted[2], "docs/proposal.md");
+  assert.equal(inserted.length, 10);
+  assert.equal(typeof inserted[8], "number");
+});
+
+test("GitHub Operator requires an expected SHA for file updates", async () => {
+  const response = await call("/api/v1/github-operator/requests", {
+    method: "POST", token: mobileToken,
+    body: { operation: "update_file", path: "docs/existing.md", title: "Update", commit_message: "Update doc", content: "new content", base_ref: "main" },
+  });
+  assert.equal(response.status, 422);
+});
+
+test("GitHub Operator owner decision queues an approved proposal without direct execution", async () => {
+  let updateArgs = null;
+  const testEnv = {
+    ...env,
+    DB: {
+      prepare(sql) {
+        return { bind(...args) { return {
+          first: async () => { if (sql.includes("UPDATE github_operator_requests")) { updateArgs = args; return { id: "123e4567-e89b-12d3-a456-426614174000" }; } return null; },
+          run: async () => ({ success: true }),
+        }; } };
+      },
+      batch: async () => [],
+    },
+  };
+  const response = await call("/api/v1/github-operator/requests/123e4567-e89b-12d3-a456-426614174000/decision", {
+    method: "POST", token: mobileToken, body: { decision: "approved", reason: "Owner review passed." },
+  }, testEnv);
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.status, "approved");
+  assert.equal(data.execution, "queued_for_private_github_worker");
+  assert.equal(updateArgs[0], "approved");
+});
+
+test("GitHub worker claim requires its private token", async () => {
+  const response = await call("/internal/github-operator/claim", { method: "POST", body: {} });
+  assert.equal(response.status, 401);
+});
+
+test("GitHub worker cannot mark a request completed without a draft PR receipt", async () => {
+  const response = await call("/internal/github-operator/requests/123e4567-e89b-12d3-a456-426614174000/status", {
+    method: "POST", token: workerToken, workerId: "gha-test",
+    body: { status: "completed", detail: "pretend complete" },
+  });
+  assert.equal(response.status, 422);
+});
