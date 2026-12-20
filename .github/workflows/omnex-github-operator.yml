@@ -1,0 +1,48 @@
+name: OMNEX GitHub Operator
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: omnex-github-operator
+  cancel-in-progress: false
+
+jobs:
+  execute-one-approved-change:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out OMNEX
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate operator worker
+        run: python -m py_compile mobile-gateway/github_operator_worker.py
+
+      - name: Check private worker token
+        id: worker-secret
+        env:
+          OMNEX_WORKER_TOKEN: ${{ secrets.OMNEX_WORKER_TOKEN }}
+        run: |
+          if [ -n "$OMNEX_WORKER_TOKEN" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::OMNEX_WORKER_TOKEN is not configured; no GitHub change will be executed."
+          fi
+
+      - name: Process at most one approved change
+        if: steps.worker-secret.outputs.configured == 'true'
+        env:
+          OMNEX_GATEWAY_URL: https://omnex-mobile-gateway.addachai03.workers.dev
+          OMNEX_WORKER_TOKEN: ${{ secrets.OMNEX_WORKER_TOKEN }}
+          OMNEX_GITHUB_WORKER_ID: gha-github-${{ github.run_id }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python mobile-gateway/github_operator_worker.py
