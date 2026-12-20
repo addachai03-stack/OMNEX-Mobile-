@@ -85,8 +85,8 @@ def validate_action_proposal(proposal: object, allowed_hosts: set[str]) -> dict:
         raise ActionPolicyError("Scroll proposals must target the document")
     if action == "fill" and SENSITIVE_WORDS.search(value):
         raise ActionPolicyError("Sensitive-looking values cannot be submitted")
-    if action == "press" and value.lower() not in {"enter", "tab", "escape"}:
-        raise ActionPolicyError("Only Enter, Tab, and Escape key actions are allowed")
+    if action == "press" and value.lower() not in {"tab", "escape"}:
+        raise ActionPolicyError("Only Tab and Escape key actions are allowed")
     if action == "scroll":
         direction = value.lower() or "down"
         if direction not in {"up", "down"}:
