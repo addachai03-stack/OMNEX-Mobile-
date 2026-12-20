@@ -439,5 +439,5 @@ test("worker may pause a browser task for owner confirmation without marking it 
   assert.equal(data.task.status, "needs_confirmation");
   assert.equal(data.task.verified, false);
   assert.equal(saved[0], "needs_confirmation");
-  assert.equal(saved[2], false);
+  assert.equal(saved[2], 0);
 });
