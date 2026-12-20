@@ -1,6 +1,6 @@
 const ORIGIN = "https://addachai03-stack.github.io";
 const MAX_TASK_CHARS = 2000;
-const STATES = new Set(["running", "completed", "failed", "stopped"]);
+const STATES = new Set(["running", "completed", "failed", "stopped", "needs_confirmation"]);
 
 const AI_MODELS = {
   balanced: { model: "@cf/google/gemma-4-26b-a4b-it", max_tokens: 700, temperature: 0.35 },
