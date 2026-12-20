@@ -102,7 +102,7 @@ async def _public_request(route, request, allowed_hosts):
         await route.abort()
 
 
-async def inspect_page(url: str) -> tuple[str, bytes]:
+async def inspect_page(url: str) -> tuple[str, bytes, list[dict]]:
     """Open a page in an ephemeral isolated context; return bounded text and a JPEG frame."""
     from playwright.async_api import async_playwright
 
@@ -126,12 +126,28 @@ async def inspect_page(url: str) -> tuple[str, bytes]:
             text = (await page.locator("body").inner_text(timeout=5000))[:MAX_PAGE_TEXT]
             status = response.status if response else "unknown"
             screenshot = await page.screenshot(type="jpeg", quality=65, full_page=False)
+            targets = await page.locator("button,a,input,textarea,select,[role=button],[role=textbox],[role=searchbox]").evaluate_all("""nodes => nodes.slice(0, 150).map(node => {
+              const rect = node.getBoundingClientRect();
+              const style = window.getComputedStyle(node);
+              const visible = rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && style.display !== "none";
+              const label = node.getAttribute("aria-label") || node.getAttribute("placeholder") ||
+                node.getAttribute("title") || node.innerText || node.getAttribute("name") || "";
+              const type = (node.getAttribute("type") || "").toLowerCase();
+              const role = type === "password" ? "password" :
+                (node.getAttribute("role") || (node.tagName === "TEXTAREA" ? "textarea" :
+                (node.tagName === "INPUT" ? (type === "search" ? "searchbox" : "textbox") :
+                (node.tagName === "SELECT" ? "combobox" : (node.tagName === "A" ? "link" : "button"))))).toLowerCase();
+              return {label: String(label).replace(/\\s+/g, " ").trim().slice(0, 240), role,
+                box: {x: rect.x, y: rect.y, width: rect.width, height: rect.height}, visible,
+                enabled: !node.disabled && visible};
+            }).filter(item => item.visible && item.label)
+            """)
             summary = (
                 f"Verified page load (HTTP {status})\n"
                 f"URL: {final_url}\nTitle: {title or '(no title)'}\n\n"
                 f"Visible text (truncated to {MAX_PAGE_TEXT} chars):\n{text}"
             )
-            return summary, screenshot
+            return summary, screenshot, targets
         finally:
             await browser.close()
 
@@ -185,7 +201,7 @@ async def run_worker() -> None:
                         continue
                     url = parse_task(task["text"])
                     print(f"Validated read-only URL for task {task_id}", flush=True)
-                    result, screenshot = await inspect_page(url)
+                    result, screenshot, targets = await inspect_page(url)
                     print(f"Browser inspection finished for task {task_id}; summary chars={len(result)}", flush=True)
                     if FREEFALL_BRAIN_URL:
                         try:
@@ -203,6 +219,17 @@ async def run_worker() -> None:
                             result += "\n".join(details)[:700]
                             if plan_lines:
                                 result += "\nPlanned command lines (not executed):\n" + "\n".join(plan_lines)[:500]
+                                from freefall_action_mapper import map_freefall_commands
+                                proposals = map_freefall_commands(plan_lines, targets)
+                                for proposal in proposals[:8]:
+                                    try:
+                                        created = await _gateway_request(
+                                            client, "POST", "/internal/browser-action-proposals",
+                                            json={**proposal, "url": url, "task_id": task_id},
+                                        )
+                                        result += "\nOwner approval proposal created: " + str(created.get("proposal_id", ""))[:80]
+                                    except Exception as proposal_error:
+                                        result += "\nProposal not saved: " + type(proposal_error).__name__
                             if preview.errors:
                                 result += "\nBrain notices: " + "; ".join(preview.errors[:2])[:300]
                         except Exception as exc:
