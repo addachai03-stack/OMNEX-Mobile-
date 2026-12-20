@@ -1,8 +1,8 @@
 """Restricted remote-browser worker for OMNEX Mobile.
 
-This first executor deliberately supports only an explicit "open https://..."
-read-only task. It does not interpret arbitrary natural-language instructions,
-click buttons, submit forms, download files, or access local browser profiles.
+The first mobile worker requires an explicit allowlisted HTTPS start URL, with
+an optional natural-language goal after "then". It inspects the page and drafts
+approval proposals; it never executes clicks or form submissions.
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ ALLOWED_HOSTS = {
     if host.strip()
 }
 MAX_PAGE_TEXT = 12000
-TASK_PATTERN = re.compile(r"^open\s+(https://\S+)\s*$", re.IGNORECASE)
+TASK_PATTERN = re.compile(r"^open\s+(https://\S+?)(?:\s+then\s+(.+))?$", re.IGNORECASE)
 
 
 def validate_worker_token(raw_token: str) -> str:
