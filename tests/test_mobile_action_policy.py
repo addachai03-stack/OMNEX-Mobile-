@@ -32,16 +32,20 @@ class ActionPolicyTests(unittest.TestCase):
             with self.subTest(target=target):
                 with self.assertRaises(ActionPolicyError):
                     validate_action_proposal(
-                        {"action": "fill", "url": "https://example.com/",
-                         "target": target, "target_role": "textbox", "value": "anything"},
+                        {
+                            "action": "fill",
+                            "url": "https://example.com/",
+                            "target": target,
+                            "target_role": "textbox",
+                            "value": "anything",
+                        },
                         HOSTS,
                     )
 
     def test_rejects_arbitrary_css_or_xpath_selector_shape(self):
         with self.assertRaises(ActionPolicyError):
             validate_action_proposal(
-                {"action": "click", "url": "https://example.com/",
-                 "target": "xpath=//button", "target_role": "button"},
+                {"action": "click", "url": "https://example.com/", "target": "xpath=//button", "target_role": "button"},
                 HOSTS,
             )
 
@@ -54,8 +58,13 @@ class ActionPolicyTests(unittest.TestCase):
     def test_press_is_limited_to_safe_keys(self):
         with self.assertRaises(ActionPolicyError):
             validate_action_proposal(
-                {"action": "press", "url": "https://example.com/",
-                 "target": "Search", "target_role": "searchbox", "value": "Control+L"},
+                {
+                    "action": "press",
+                    "url": "https://example.com/",
+                    "target": "Search",
+                    "target_role": "searchbox",
+                    "value": "Control+L",
+                },
                 HOSTS,
             )
 
