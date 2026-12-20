@@ -55,7 +55,7 @@ def gateway(method: str, path: str, payload=None):
 
 def validate(item):
     path = item.get("path", "")
-    if not isinstance(path, str) or len(path) > 240 or path.startswith("/") or "\\\\" in path:
+    if not isinstance(path, str) or len(path) > 240 or path.startswith("/") or "\\" in path:
         raise ValueError("Invalid repository path.")
     parts = path.split("/")
     if any(part in ("", ".", "..") for part in parts):
