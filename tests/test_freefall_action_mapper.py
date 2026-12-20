@@ -20,29 +20,40 @@ class FreefallActionMapperTests(unittest.TestCase):
         self.assertEqual(proposals, [{"action": "click", "target": "Continue", "target_role": "button", "value": ""}])
 
     def test_type_after_click_maps_to_input_and_is_proposal_only(self):
-        proposals = map_freefall_commands(['click 50 20', 'type "hello"'], TARGETS)
+        proposals = map_freefall_commands(["click 50 20", 'type "hello"'], TARGETS)
         self.assertEqual(len(proposals), 2)
-        self.assertEqual(proposals[1], {"action": "fill", "target": "Search", "target_role": "searchbox", "value": "hello"})
+        self.assertEqual(
+            proposals[1], {"action": "fill", "target": "Search", "target_role": "searchbox", "value": "hello"}
+        )
 
     def test_password_targets_are_never_proposed(self):
-        proposals = map_freefall_commands(['click 50 150', 'type "secret"'], TARGETS)
+        proposals = map_freefall_commands(["click 50 150", 'type "secret"'], TARGETS)
         self.assertEqual(proposals, [])
 
     def test_disabled_targets_are_not_proposed(self):
-        disabled = [{"label": "Continue", "role": "button", "enabled": False,
-                     "box": {"x": 20, "y": 80, "width": 100, "height": 40}}]
+        disabled = [
+            {
+                "label": "Continue",
+                "role": "button",
+                "enabled": False,
+                "box": {"x": 20, "y": 80, "width": 100, "height": 40},
+            }
+        ]
         self.assertEqual(map_freefall_commands(["click 50 100"], disabled), [])
 
     def test_unmapped_click_does_not_guess_target_for_following_type(self):
-        proposals = map_freefall_commands(['click 700 600', 'type "hello"'], TARGETS)
+        proposals = map_freefall_commands(["click 700 600", 'type "hello"'], TARGETS)
         self.assertEqual(proposals, [])
 
     def test_press_is_limited_and_targeted(self):
         proposals = map_freefall_commands(["click 50 20", "press Enter", "press Control+L"], TARGETS)
-        self.assertEqual(proposals, [
-            {"action": "click", "target": "Search", "target_role": "searchbox", "value": ""},
-            {"action": "press", "target": "Search", "target_role": "searchbox", "value": "enter"},
-        ])
+        self.assertEqual(
+            proposals,
+            [
+                {"action": "click", "target": "Search", "target_role": "searchbox", "value": ""},
+                {"action": "press", "target": "Search", "target_role": "searchbox", "value": "enter"},
+            ],
+        )
 
     def test_scroll_becomes_directional_proposal(self):
         proposals = map_freefall_commands(["scroll 500 500 0 -300"], TARGETS)
