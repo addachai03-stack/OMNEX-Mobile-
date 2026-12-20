@@ -77,7 +77,7 @@ def validate_url(raw_url: str) -> str:
 def parse_task(text: str) -> str:
     match = TASK_PATTERN.fullmatch(text.strip()) if isinstance(text, str) else None
     if not match:
-        raise ValueError('This worker currently accepts only: open https://your-allowed-host/path')
+        raise ValueError('Use: open https://your-allowed-host/path (optionally followed by then and a task)')
     return validate_url(match.group(1))
 
 
