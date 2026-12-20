@@ -52,7 +52,7 @@ def map_freefall_commands(lines: list[str], targets: list[dict]) -> list[dict]:
             if not label or _SENSITIVE.search(label) or role in {"password", "payment"}:
                 last_target = None
                 continue
-            proposals.append({"action": "click", "target": label, "value": ""})
+            proposals.append({"action": "click", "target": label, "target_role": role, "value": ""})
             last_target = target
             continue
 
@@ -65,20 +65,20 @@ def map_freefall_commands(lines: list[str], targets: list[dict]) -> list[dict]:
             except json.JSONDecodeError:
                 continue
             if role in {"textbox", "textfield", "searchbox", "textarea", "combobox"} and label and len(value) <= 1000 and not _SENSITIVE.search(label + " " + value):
-                proposals.append({"action": "fill", "target": label, "value": value})
+                proposals.append({"action": "fill", "target": label, "target_role": role, "value": value})
             continue
 
         match = _PRESS.fullmatch(line.strip())
         if match and last_target:
             label = str(last_target.get("label") or "").strip()[:240]
             if label and not _SENSITIVE.search(label):
-                proposals.append({"action": "press", "target": label, "value": match.group(1).lower()})
+                proposals.append({"action": "press", "target": label, "target_role": str(last_target.get("role") or "").lower(), "value": match.group(1).lower()})
             continue
 
         match = _SCROLL.fullmatch(line.strip())
         if match:
             dy = float(match.group(2))
-            proposals.append({"action": "scroll", "target": "Page", "value": "down" if dy > 0 else "up"})
+            proposals.append({"action": "scroll", "target": "Page", "target_role": "document", "value": "down" if dy > 0 else "up"})
             last_target = None
             continue
 
