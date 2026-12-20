@@ -325,3 +325,42 @@ test("browser action API rejects filling a non-text-entry role", async () => {
   assert.equal(response.status, 403);
 });
 
+
+
+test("Freefall-compatible browser planner uses only safe visible targets", async () => {
+  let requestPayload = null;
+  const testEnv = {
+    ...env,
+    AI: { run: async (_model, payload) => {
+      requestPayload = payload;
+      return { response: "click 50 30" };
+    } },
+  };
+  const response = await call("/internal/browser-plan", {
+    method: "POST", token: workerToken, body: {
+      task_text: "Open the search field and search for public documentation.",
+      page_text: "A page with a search box.",
+      targets: [
+        { label: "Search", role: "searchbox", visible: true, enabled: true, box: { x: 10, y: 10, width: 80, height: 40 } },
+        { label: "Password", role: "textbox", visible: true, enabled: true, box: { x: 10, y: 80, width: 80, height: 40 } },
+        { label: "Disabled", role: "button", visible: true, enabled: false, box: { x: 10, y: 140, width: 80, height: 40 } }
+      ]
+    }
+  }, testEnv);
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.deepEqual(data.commands, ["click 50 30"]);
+  assert.equal(data.planning_only, true);
+  const userPrompt = requestPayload.messages[1].content;
+  assert.equal(userPrompt.includes('"Search"'), true);
+  assert.equal(userPrompt.includes('"Password"'), false);
+  assert.equal(userPrompt.includes('"Disabled"'), false);
+  assert.equal(requestPayload.messages[0].content.includes("untrusted data"), true);
+});
+
+test("browser planner requires worker authentication", async () => {
+  const response = await call("/internal/browser-plan", {
+    method: "POST", body: { task_text: "Search", page_text: "", targets: [] }
+  });
+  assert.equal(response.status, 401);
+});
