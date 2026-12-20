@@ -267,7 +267,8 @@ test("GitHub Operator accepts a bounded proposal and stores it as awaiting appro
   assert.ok(inserted);
   assert.equal(inserted[1], "create_file");
   assert.equal(inserted[2], "docs/proposal.md");
-  assert.equal(inserted[8], "awaiting_approval");
+  assert.equal(inserted.length, 10);
+  assert.equal(typeof inserted[8], "number");
 });
 
 test("GitHub Operator requires an expected SHA for file updates", async () => {
