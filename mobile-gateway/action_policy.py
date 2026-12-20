@@ -33,7 +33,7 @@ def _bounded_text(value: object, field: str, limit: int, *, required: bool = Tru
         raise ActionPolicyError(f"{field} is required")
     if len(value) > limit:
         raise ActionPolicyError(f"{field} is too long")
-    if any(ord(ch) < 32 and ch not in "\\t" for ch in value):
+    if any(ord(ch) < 32 and ch != "\t" for ch in value):
         raise ActionPolicyError(f"{field} contains control characters")
     return value
 
@@ -70,13 +70,16 @@ def validate_action_proposal(proposal: object, allowed_hosts: set[str]) -> dict:
                            required=action != "scroll")
     value = _bounded_text(proposal.get("value", ""), "value", MAX_VALUE,
                           required=action == "fill")
+    target_role = _bounded_text(proposal.get("target_role", ""), "target_role", 40).lower()
 
     if target and (target.lower().startswith(("xpath=", "css=")) or target.startswith(("//", "#", "."))):
         raise ActionPolicyError("Only visible text or accessible labels are accepted as targets")
     if SENSITIVE_WORDS.search(target):
         raise ActionPolicyError("Sensitive account or payment targets are blocked")
-    if action == "fill" and SENSITIVE_WORDS.search(target):
-        raise ActionPolicyError("Sensitive form fields cannot be filled")
+    if action == "fill" and target_role not in {"textbox", "textfield", "searchbox", "textarea", "combobox"}:
+        raise ActionPolicyError("Fill is only allowed for visible text-entry controls")
+    if action == "scroll" and target_role != "document":
+        raise ActionPolicyError("Scroll proposals must target the document")
     if action == "fill" and SENSITIVE_WORDS.search(value):
         raise ActionPolicyError("Sensitive-looking values cannot be submitted")
     if action == "press" and value.lower() not in {"enter", "tab", "escape"}:
@@ -91,6 +94,7 @@ def validate_action_proposal(proposal: object, allowed_hosts: set[str]) -> dict:
         "action": action,
         "url": url,
         "target": target,
+        "target_role": target_role,
         "value": value,
         "approval_required": True,
         "execution_enabled": False,
