@@ -88,3 +88,8 @@ The PWA reads `GET /api/v1/browser-action-proposals` and shows pending proposals
 ### D1 migration
 
 Before deploying the updated Worker, apply `migrations/0002_browser_action_proposals.sql` to the existing `omnex-mobile-gateway` D1 database (Cloudflare Dashboard → D1 → database → Console). The updated `schema.sql` also includes this table for fresh provisioning. Configure the Actions variable `OMNEX_BROWSER_ALLOWED_HOSTS` to the exact public hostnames the worker may inspect. Do not deploy the new Worker before the D1 migration is applied.
+
+
+### Built-in Workers AI planner fallback
+
+If `OMNEX_FREEFALL_BRAIN_URL` is not configured, the isolated browser worker asks the authenticated gateway's `/internal/browser-plan` endpoint to produce a small Freefall-grammar plan using the task, visible page text and a bounded list of visible enabled controls. The mapper converts only coordinate clicks, safe text-field fills, limited key presses and scroll commands into approval proposals. This keeps the Python Freefall WebSocket Brain optional; the existing Cloudflare Workers AI binding can supply the planning model. It remains planning-only and every proposed browser action still requires owner review. Webpage content is treated as untrusted data and must not override the user's task.
