@@ -1,5 +1,26 @@
 const ORIGIN = "https://addachai03-stack.github.io";
 const MAX_TASK_CHARS = 2000;
+
+const GITHUB_REPOSITORY = "addachai03-stack/OMNEX-Mobile-";
+const GITHUB_ALLOWED_PREFIXES = ["mobile-web/", "cloudflare/omnex-mobile-gateway/", "tests/", "docs/"];
+const GITHUB_MAX_CONTENT = 45000;
+function validGitHubPath(path) {
+  if (typeof path !== "string" || !path || path.length > 240 || path.startsWith("/") || path.includes("\\\\") || path.split("/").some(part => !part || part === "." || part === "..")) return false;
+  const lower = path.toLowerCase();
+  if (lower.split("/").some(part => part.startsWith(".env") || part.includes("secret") || part.includes("credential") || part === ".github")) return false;
+  if (lower.startsWith(".github/") || lower.startsWith("mobile-web/.github/")) return false;
+  return GITHUB_ALLOWED_PREFIXES.some(prefix => path.startsWith(prefix));
+}
+function githubRequest(row) {
+  return {
+    id: row.id, operation: row.operation, path: row.path, content: row.content,
+    base_ref: row.base_ref, base_sha: row.base_sha, title: row.title,
+    commit_message: row.commit_message, status: row.status,
+    approval_reason: row.approval_reason || "", result_url: row.result_url || "",
+    result_branch: row.result_branch || "", result_pr: row.result_pr || null,
+    created_at: row.created_at, updated_at: row.updated_at
+  };
+}
 const STATES = new Set(["running", "completed", "failed", "stopped"]);
 
 const AI_MODELS = {
@@ -202,6 +223,56 @@ export default {
         return json({ error: "Specialist analysis failed. Check AI availability and retry with a new run." }, 502);
       }
     }
+
+    if (path === "/api/v1/github-operator/requests" && request.method === "GET") {
+      if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
+      const rows = await env.DB.prepare("SELECT id,operation,path,content,base_ref,base_sha,title,commit_message,status,approval_reason,result_url,result_branch,result_pr,created_at,updated_at FROM github_operator_requests ORDER BY created_at DESC LIMIT 50").all();
+      return json({ requests: (rows.results || []).map(githubRequest), repository: GITHUB_REPOSITORY });
+    }
+    if (path === "/api/v1/github-operator/requests" && request.method === "POST") {
+      if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
+      let data;
+      try { data = await body(request, 52000); } catch (e) { return json({ error: "Invalid JSON request or body too large" }, 400); }
+      const operation = data.operation ?? "create_file";
+      const filePath = typeof data.path === "string" ? data.path.trim() : "";
+      const content = data.content;
+      const title = typeof data.title === "string" ? data.title.trim() : "";
+      const commitMessage = typeof data.commit_message === "string" ? data.commit_message.trim() : "";
+      const baseRef = data.base_ref ?? "main";
+      const baseSha = typeof data.base_sha === "string" ? data.base_sha.trim() : "";
+      if (!["create_file", "update_file"].includes(operation)) return json({ error: "operation must be create_file or update_file" }, 422);
+      if (!validGitHubPath(filePath)) return json({ error: "Path is outside the allowed repository folders or contains a blocked segment." }, 422);
+      if (typeof content !== "string" || !content.length || content.length > GITHUB_MAX_CONTENT) return json({ error: "content must contain 1–45000 characters" }, 422);
+      if (!title || title.length > 120 || !commitMessage || commitMessage.length > 180) return json({ error: "title (1–120) and commit_message (1–180) are required" }, 422);
+      if (baseRef !== "main") return json({ error: "Only main is currently allowed as the base branch." }, 422);
+      if (operation === "update_file" && !/^[a-f0-9]{40}$/i.test(baseSha)) return json({ error: "update_file requires the current 40-character base_sha." }, 422);
+      if (operation === "create_file" && baseSha) return json({ error: "create_file must not include base_sha." }, 422);
+      const id = crypto.randomUUID(), now = Math.floor(Date.now()/1000);
+      await env.DB.prepare("INSERT INTO github_operator_requests(id,operation,path,content,base_ref,base_sha,title,commit_message,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?, 'awaiting_approval',?,?)")
+        .bind(id,operation,filePath,content,baseRef,baseSha,title,commitMessage,now,now).run();
+      await env.DB.prepare("INSERT INTO audit_events(id,event,detail,created_at) VALUES(?,?,?,?)")
+        .bind(crypto.randomUUID(),"github_change_proposed",operation+" "+filePath+" awaiting owner approval",now).run();
+      return json({ id, status: "awaiting_approval", repository: GITHUB_REPOSITORY, path: filePath }, 202);
+    }
+    const githubDecisionMatch = path.match(/^\/api\/v1\/github-operator\/requests\/([a-f0-9-]{36})\/decision$/i);
+    if (githubDecisionMatch && request.method === "POST") {
+      if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
+      let data;
+      try { data = await body(request, 1200); } catch (e) { return json({ error: "Invalid JSON request" }, 400); }
+      if (!["approved", "rejected"].includes(data.decision)) return json({ error: "decision must be approved or rejected" }, 422);
+      const reason = typeof data.reason === "string" ? data.reason.slice(0, 500) : "";
+      const now = Math.floor(Date.now()/1000);
+      const updated = await env.DB.prepare("UPDATE github_operator_requests SET status=?,approval_reason=?,updated_at=? WHERE id=? AND status='awaiting_approval' RETURNING id")
+        .bind(data.decision,data.decision==="approved" ? reason : (reason || "Rejected by owner"),now,githubDecisionMatch[1]).first();
+      if (!updated) {
+        const existing = await env.DB.prepare("SELECT status FROM github_operator_requests WHERE id=?").bind(githubDecisionMatch[1]).first();
+        return existing ? json({ error: "Request is no longer awaiting approval", status: existing.status }, 409) : json({ error: "GitHub change request not found" }, 404);
+      }
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO audit_events(id,event,detail,created_at) VALUES(?,?,?,?)").bind(crypto.randomUUID(),"github_change_"+data.decision,githubDecisionMatch[1]+" · "+reason,now)
+      ]);
+      return json({ id: githubDecisionMatch[1], status: data.decision, execution: "queued_for_private_github_worker" });
+    }
     if (path === "/api/v1/approvals" && request.method === "GET") {
       if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
       const rows = await env.DB.prepare("SELECT a.*, j.agent_id, j.title, j.description, j.run_id FROM approvals a JOIN agent_jobs j ON j.id=a.job_id ORDER BY a.created_at DESC LIMIT 100").all();
@@ -300,6 +371,39 @@ export default {
       await env.DB.prepare("UPDATE tasks SET stop_requested=1,status=CASE WHEN status='queued' THEN 'stopped' ELSE status END,updated_at=? WHERE status IN ('queued','running','needs_confirmation')")
         .bind(now).run();
       return new Response(null, { status: 204, headers: cors(ORIGIN) });
+    }
+
+    if (path === "/internal/github-operator/claim" && request.method === "POST") {
+      if (!worker()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
+      const workerId = (request.headers.get("x-omnex-worker") || "").slice(0,80);
+      if (!workerId) return json({ error: "X-Omnex-Worker is required" }, 422);
+      const now = Math.floor(Date.now()/1000);
+      const row = await env.DB.prepare("UPDATE github_operator_requests SET status='running',worker_id=?,updated_at=? WHERE id=(SELECT id FROM github_operator_requests WHERE status='approved' ORDER BY created_at ASC LIMIT 1) AND status='approved' RETURNING *")
+        .bind(workerId,now).first();
+      if (!row) return json({ request: null });
+      await env.DB.prepare("INSERT INTO audit_events(id,event,detail,created_at) VALUES(?,?,?,?)")
+        .bind(crypto.randomUUID(),"github_change_claimed",row.id+" claimed by "+workerId,now).run();
+      return json({ request: githubRequest(row) });
+    }
+    const githubStatusMatch = path.match(/^\/internal\/github-operator\/requests\/([a-f0-9-]{36})\/status$/i);
+    if (githubStatusMatch && request.method === "POST") {
+      if (!worker()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
+      let data;
+      try { data = await body(request, 2000); } catch (e) { return json({ error: "Invalid JSON request" }, 400); }
+      const workerId = (request.headers.get("x-omnex-worker") || "").slice(0,80);
+      if (!workerId || !["completed","failed"].includes(data.status)) return json({ error: "Worker identity and completed/failed status are required" }, 422);
+      const detail = typeof data.detail === "string" ? data.detail.slice(0,1000) : "";
+      const resultUrl = typeof data.result_url === "string" ? data.result_url.slice(0,500) : "";
+      const resultBranch = typeof data.result_branch === "string" ? data.result_branch.slice(0,160) : "";
+      const resultPr = Number.isInteger(data.result_pr) && data.result_pr > 0 ? data.result_pr : null;
+      if (data.status === "completed" && (!/^https:\/\/github\.com\/addachai03-stack\/OMNEX-Mobile-\/pull\/\d+$/.test(resultUrl) || !resultBranch || !resultPr)) return json({ error: "Completed status requires a valid draft PR URL, branch and PR number." }, 422);
+      const now = Math.floor(Date.now()/1000);
+      const row = await env.DB.prepare("UPDATE github_operator_requests SET status=?,approval_reason=CASE WHEN ?='failed' THEN ? ELSE approval_reason END,result_url=?,result_branch=?,result_pr=?,updated_at=? WHERE id=? AND status='running' AND worker_id=? RETURNING id")
+        .bind(data.status,data.status,detail,resultUrl,resultBranch,resultPr,now,githubStatusMatch[1],workerId).first();
+      if (!row) return json({ error: "Request not found, not running, or owned by another worker." }, 409);
+      await env.DB.prepare("INSERT INTO audit_events(id,event,detail,created_at) VALUES(?,?,?,?)")
+        .bind(crypto.randomUUID(),"github_change_"+data.status,githubStatusMatch[1]+" · "+detail,now).run();
+      return json({ id: githubStatusMatch[1], status: data.status, result_url: resultUrl || null, result_branch: resultBranch || null, result_pr: resultPr });
     }
     if (path === "/internal/claim" && request.method === "POST") {
       if (!worker()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
