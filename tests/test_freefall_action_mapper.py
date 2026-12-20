@@ -51,7 +51,7 @@ class FreefallActionMapperTests(unittest.TestCase):
 
     def test_press_is_limited_and_targeted(self):
         proposals = map_freefall_commands(
-            ["click 50 20", "press Enter", "press Control+L"], TARGETS
+            ["click 50 20", "press Tab", "press Control+L"], TARGETS
         )
         self.assertEqual(
             proposals,
@@ -61,7 +61,7 @@ class FreefallActionMapperTests(unittest.TestCase):
                     "action": "press",
                     "target": "Search",
                     "target_role": "searchbox",
-                    "value": "enter",
+                    "value": "tab",
                 },
             ],
         )
