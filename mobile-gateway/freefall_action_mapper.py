@@ -3,6 +3,7 @@
 This module never drives Playwright. It maps only a small safe subset of
 Freefall's output to named, visible DOM targets so the owner can review it.
 """
+
 from __future__ import annotations
 
 import json
@@ -12,7 +13,10 @@ _CLICK = re.compile(r"^click\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)(?:\s+left)?
 _TYPE = re.compile(r'^type\s+"((?:[^"\\]|\\.)*)"$', re.I)
 _PRESS = re.compile(r"^press\s+(enter|tab|escape)$", re.I)
 _SCROLL = re.compile(r"^scroll(?:\s+-?\d+(?:\.\d+)?){2}\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)$", re.I)
-_SENSITIVE = re.compile(r"password|passwd|otp|verification|credit.?card|debit.?card|cvv|cvc|bank|upi|payment|secret|token", re.I)
+_SENSITIVE = re.compile(
+    r"password|passwd|otp|verification|credit.?card|debit.?card|cvv|cvc|bank|upi|payment|secret|token",
+    re.I,
+)
 
 
 def _target_at(x: float, y: float, targets: list[dict]) -> dict | None:
@@ -30,8 +34,10 @@ def _target_at(x: float, y: float, targets: list[dict]) -> dict | None:
             matches.append(item)
     return min(
         matches,
-        key=lambda item: float(item.get("box", {}).get("width", 999999))
-        * float(item.get("box", {}).get("height", 999999)),
+        key=lambda item: (
+            float(item.get("box", {}).get("width", 999999))
+            * float(item.get("box", {}).get("height", 999999))
+        ),
         default=None,
     )
 
@@ -66,7 +72,12 @@ def map_freefall_commands(lines: list[str], targets: list[dict]) -> list[dict]:
                 value = json.loads('"' + match.group(1) + '"')
             except json.JSONDecodeError:
                 continue
-            if role in {"textbox", "textfield", "searchbox", "textarea", "combobox"} and label and len(value) <= 1000 and not _SENSITIVE.search(label + " " + value):
+            if (
+                role in {"textbox", "textfield", "searchbox", "textarea", "combobox"}
+                and label
+                and len(value) <= 1000
+                and not _SENSITIVE.search(label + " " + value)
+            ):
                 proposals.append({"action": "fill", "target": label, "target_role": role, "value": value})
             continue
 
@@ -74,13 +85,22 @@ def map_freefall_commands(lines: list[str], targets: list[dict]) -> list[dict]:
         if match and last_target:
             label = str(last_target.get("label") or "").strip()[:240]
             if label and not _SENSITIVE.search(label):
-                proposals.append({"action": "press", "target": label, "target_role": str(last_target.get("role") or "").lower(), "value": match.group(1).lower()})
+                proposals.append(
+                    {
+                        "action": "press",
+                        "target": label,
+                        "target_role": str(last_target.get("role") or "").lower(),
+                        "value": match.group(1).lower(),
+                    }
+                )
             continue
 
         match = _SCROLL.fullmatch(line.strip())
         if match:
             dy = float(match.group(2))
-            proposals.append({"action": "scroll", "target": "Page", "target_role": "document", "value": "down" if dy > 0 else "up"})
+            proposals.append(
+                {"action": "scroll", "target": "Page", "target_role": "document", "value": "down" if dy > 0 else "up"}
+            )
             last_target = None
             continue
 
