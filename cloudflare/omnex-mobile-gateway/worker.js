@@ -202,6 +202,57 @@ export default {
         return json({ error: "Specialist analysis failed. Check AI availability and retry with a new run." }, 502);
       }
     }
+    if (path === "/api/v1/browser-action-proposals" && request.method === "GET") {
+      if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
+      const rows = await env.DB.prepare("SELECT * FROM browser_action_proposals ORDER BY created_at DESC LIMIT 100").all();
+      return json({ proposals: rows.results || [] });
+    }
+    const browserProposalDecision = path.match(/^\\/api\\/v1\\/browser-action-proposals\\/([a-f0-9-]+)\\/decision$/i);
+    if (browserProposalDecision && request.method === "POST") {
+      if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
+      let data;
+      try { data = await body(request, 1000); } catch (e) { return json({ error: "Invalid JSON request" }, 400); }
+      if (!["approved", "rejected"].includes(data.decision)) return json({ error: "decision must be approved or rejected" }, 422);
+      const now = Math.floor(Date.now() / 1000);
+      const row = await env.DB.prepare("UPDATE browser_action_proposals SET decision=?, decided_at=? WHERE id=? AND decision='pending' RETURNING id, action, url, target, value")
+        .bind(data.decision, now, browserProposalDecision[1]).first();
+      if (!row) {
+        const exists = await env.DB.prepare("SELECT id FROM browser_action_proposals WHERE id=?").bind(browserProposalDecision[1]).first();
+        return exists ? json({ error: "This proposal has already been decided" }, 409) : json({ error: "Proposal not found" }, 404);
+      }
+      await env.DB.prepare("INSERT INTO audit_events(id,event,detail,created_at) VALUES(?,?,?,?)")
+        .bind(crypto.randomUUID(), "browser_action_" + data.decision, row.action + " " + row.target + " on " + row.url + "; execution remains disabled.", now).run();
+      return json({ status: data.decision, proposal_id: row.id, execution: "disabled", note: "Decision recorded only. No browser action was executed." });
+    }
+    if (path === "/internal/browser-action-proposals" && request.method === "POST") {
+      if (!worker()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
+      let data;
+      try { data = await body(request, 4000); } catch (e) { return json({ error: "Invalid JSON request" }, 400); }
+      const action = typeof data.action === "string" ? data.action.trim().toLowerCase() : "";
+      const urlText = typeof data.url === "string" ? data.url.trim() : "";
+      const target = typeof data.target === "string" ? data.target.trim() : "";
+      const value = typeof data.value === "string" ? data.value.trim() : "";
+      const allowedActions = new Set(["click", "fill", "press", "scroll"]);
+      const allowedHosts = new Set(String(env.OMNEX_BROWSER_ALLOWED_HOSTS || "").split(",").map(x => x.trim().toLowerCase().replace(/\\.$/, "")).filter(Boolean));
+      let parsed;
+      try { parsed = new URL(urlText); } catch (e) { return json({ error: "A valid HTTPS URL is required" }, 422); }
+      if (!allowedActions.has(action)) return json({ error: "Unsupported proposed action" }, 422);
+      if (parsed.protocol !== "https:" || parsed.username || parsed.password || (parsed.port && parsed.port !== "443") || !allowedHosts.has(parsed.hostname.toLowerCase().replace(/\\.$/, ""))) {
+        return json({ error: "URL must use HTTPS on an explicitly allowlisted host" }, 422);
+      }
+      if (urlText.length > 2048 || target.length > 240 || value.length > 1000 || /[\\u0000-\\u001f]/.test(target + value)) return json({ error: "Proposal fields are invalid or too long" }, 422);
+      const sensitive = /(password|passwd|passcode|otp|one[- ]?time|verification|credit.?card|debit.?card|cvv|cvc|security.?code|bank|upi|payment|recovery.?code|secret|token)/i;
+      if (sensitive.test(target) || (action === "fill" && sensitive.test(value))) return json({ error: "Sensitive account, credential or payment actions are blocked" }, 403);
+      if (target && (/^(xpath=|css=|\\/\\/|[#.])/.test(target))) return json({ error: "Only visible text or accessible labels are accepted as targets" }, 422);
+      if (action !== "scroll" && !target) return json({ error: "Target text or accessible label is required" }, 422);
+      if (action === "fill" && !value) return json({ error: "Fill proposals require a value" }, 422);
+      if (action === "press" && !["enter", "tab", "escape"].includes(value.toLowerCase())) return json({ error: "Only Enter, Tab and Escape are allowed" }, 422);
+      if (action === "scroll" && !["", "up", "down"].includes(value.toLowerCase())) return json({ error: "Scroll direction must be up or down" }, 422);
+      const id = crypto.randomUUID(), now = Math.floor(Date.now() / 1000);
+      await env.DB.prepare("INSERT INTO browser_action_proposals(id,task_id,action,url,target,value,decision,created_at) VALUES(?,?,?,?,?,?,'pending',?)")
+        .bind(id, typeof data.task_id === "string" ? data.task_id.slice(0, 80) : "", action, parsed.toString(), target, value, now).run();
+      return json({ proposal_id: id, decision: "pending", approval_required: true, execution: "disabled" }, 202);
+    }
     if (path === "/api/v1/approvals" && request.method === "GET") {
       if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
       const rows = await env.DB.prepare("SELECT a.*, j.agent_id, j.title, j.description, j.run_id FROM approvals a JOIN agent_jobs j ON j.id=a.job_id ORDER BY a.created_at DESC LIMIT 100").all();
