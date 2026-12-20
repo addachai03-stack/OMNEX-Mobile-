@@ -1,6 +1,10 @@
+import sys
 import unittest
+from pathlib import Path
 
-from mobile_gateway.action_policy import (
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mobile-gateway"))
+
+from action_policy import (
     ActionPolicyError,
     validate_action_proposal,
     validate_page_url,
