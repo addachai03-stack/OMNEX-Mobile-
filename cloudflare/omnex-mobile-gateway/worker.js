@@ -378,6 +378,9 @@ export default {
       const workerId = (request.headers.get("x-omnex-worker") || "").slice(0,80);
       if (!workerId) return json({ error: "X-Omnex-Worker is required" }, 422);
       const now = Math.floor(Date.now()/1000);
+      const staleBefore = now - 900;
+      await env.DB.prepare("UPDATE github_operator_requests SET status='approved',worker_id=NULL,updated_at=? WHERE status='running' AND updated_at<?")
+        .bind(now,staleBefore).run();
       const row = await env.DB.prepare("UPDATE github_operator_requests SET status='running',worker_id=?,updated_at=? WHERE id=(SELECT id FROM github_operator_requests WHERE status='approved' ORDER BY created_at ASC LIMIT 1) AND status='approved' RETURNING *")
         .bind(workerId,now).first();
       if (!row) return json({ request: null });
