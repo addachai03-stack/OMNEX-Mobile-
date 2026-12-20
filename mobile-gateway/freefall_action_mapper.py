@@ -7,10 +7,10 @@ from __future__ import annotations
 
 import json
 import re
-
-_CLICK = re.compile(r"^click\\s+(-?\\d+(?:\\.\\d+)?)\\s+(-?\\d+(?:\\.\\d+)?)(?:\\s+left)?$", re.I)
+_CLICK = re.compile(r"^click\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)(?:\s+left)?$", re.I)
+_TYPE = re.compile(r'^type\s+"((?:[^"\\]|\\.)*)"$', re.I)
 _TYPE = re.compile(r'^type\\s+"((?:[^"\\\\]|\\\\.)*)"$', re.I)
-_PRESS = re.compile(r"^press\\s+(enter|tab|escape)$", re.I)
+_SCROLL = re.compile(r"^scroll(?:\s+-?\d+(?:\.\d+)?){2}\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)$", re.I)
 _SCROLL = re.compile(r"^scroll(?:\\s+-?\\d+(?:\\.\\d+)?){2}\\s+(-?\\d+(?:\\.\\d+)?)\\s+(-?\\d+(?:\\.\\d+)?)$", re.I)
 _SENSITIVE = re.compile(r"password|passwd|otp|verification|credit.?card|debit.?card|cvv|cvc|bank|upi|payment|secret|token", re.I)
 
