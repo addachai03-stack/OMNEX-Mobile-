@@ -5,6 +5,7 @@ Freefall's output to named, visible DOM targets so the owner can review it.
 """
 from __future__ import annotations
 
+import json
 import re
 
 _CLICK = re.compile(r"^click\\s+(-?\\d+(?:\\.\\d+)?)\\s+(-?\\d+(?:\\.\\d+)?)(?:\\s+left)?$", re.I)
@@ -56,7 +57,10 @@ def map_freefall_commands(lines: list[str], targets: list[dict]) -> list[dict]:
         if match and last_target:
             role = str(last_target.get("role") or "").lower()
             label = str(last_target.get("label") or "").strip()[:240]
-            value = bytes(match.group(1), "utf-8").decode("unicode_escape")
+            try:
+                value = json.loads('"' + match.group(1) + '"')
+            except json.JSONDecodeError:
+                continue
             if role in {"textbox", "textfield", "searchbox", "textarea", "combobox"} and label and len(value) <= 1000 and not _SENSITIVE.search(label + " " + value):
                 proposals.append({"action": "fill", "target": label, "value": value})
             continue
