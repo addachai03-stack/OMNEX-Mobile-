@@ -11,7 +11,9 @@ on:
       - "mobile-web/**"
       - "tests/test_mobile_gateway.py"
       - "tests/test_mobile_worker.py"
-      - "tests/test_freefall_bridge.py"\n      - "tests/test_mobile_action_policy.py"\n      - "tests/test_freefall_action_mapper.py"
+      - "tests/test_freefall_bridge.py"
+      - "tests/test_mobile_action_policy.py"
+      - "tests/test_freefall_action_mapper.py"
       - ".github/workflows/mobile-tests.yml"
   workflow_dispatch:
 
