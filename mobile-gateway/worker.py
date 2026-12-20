@@ -190,6 +190,35 @@ async def run_worker() -> None:
                         client, "POST", f"/internal/tasks/{task_id}/status",
                         json={"status": "running", "summary": "Validating a read-only browser request."},
                     )
+                    else:
+                        try:
+                            planned = await _gateway_request(
+                                client, "POST", "/internal/browser-plan",
+                                json={
+                                    "task_text": task["text"],
+                                    "page_text": result[:8000],
+                                    "targets": targets[:80],
+                                },
+                            )
+                            plan_lines = planned.get("commands", [])[:6]
+                            result += "\n\nFreefall-compatible Workers AI plan (planning only):\n"
+                            if plan_lines:
+                                result += "\n".join(str(line)[:500] for line in plan_lines)
+                                from freefall_action_mapper import map_freefall_commands
+                                proposals = map_freefall_commands(plan_lines, targets)
+                                for proposal in proposals[:6]:
+                                    try:
+                                        created = await _gateway_request(
+                                            client, "POST", "/internal/browser-action-proposals",
+                                            json={**proposal, "url": url, "task_id": task_id},
+                                        )
+                                        result += "\nOwner approval proposal created: " + str(created.get("proposal_id", ""))[:80]
+                                    except Exception as proposal_error:
+                                        result += "\nProposal not saved: " + type(proposal_error).__name__
+                            else:
+                                result += str(planned.get("note") or "No safe action was proposed.")
+                        except Exception as planner_error:
+                            result += "\n\nWorkers AI planner unavailable: " + type(planner_error).__name__ + "."
                     current = await _gateway_request(client, "GET", f"/internal/tasks/{task_id}")
                     if current["task"].get("stop_requested"):
                         await _gateway_request(
