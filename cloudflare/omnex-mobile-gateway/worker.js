@@ -207,7 +207,7 @@ export default {
       const rows = await env.DB.prepare("SELECT * FROM browser_action_proposals ORDER BY created_at DESC LIMIT 100").all();
       return json({ proposals: rows.results || [] });
     }
-    const browserProposalDecision = path.match(/^\\/api\\/v1\\/browser-action-proposals\\/([a-f0-9-]+)\\/decision$/i);
+    const browserProposalDecision = path.match(/^\/api\/v1\/browser-action-proposals\/([a-f0-9-]+)\/decision$/i);
     if (browserProposalDecision && request.method === "POST") {
       if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
       let data;
