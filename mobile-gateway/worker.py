@@ -219,7 +219,10 @@ async def run_worker() -> None:
                         if RUN_ONCE:
                             return
                         continue
+                    task_match = TASK_PATTERN.fullmatch(task["text"].strip())
+                    goal_requested = bool(task_match and task_match.group(2))
                     url = parse_task(task["text"])
+                    proposal_count = 0
                     print(f"Validated read-only URL for task {task_id}", flush=True)
                     result, screenshot, targets = await inspect_page(url)
                     print(f"Browser inspection finished for task {task_id}; summary chars={len(result)}", flush=True)
@@ -251,6 +254,8 @@ async def run_worker() -> None:
                                             "/internal/browser-action-proposals",
                                             json={**proposal, "url": url, "task_id": task_id},
                                         )
+                                        proposal_count += 1
+                                        proposal_count += 1
                                         result += "\nOwner approval proposal created: " + str(created.get("proposal_id", ""))[:80]
                                     except Exception as proposal_error:
                                         result += "\nProposal not saved: " + type(proposal_error).__name__
@@ -304,10 +309,15 @@ async def run_worker() -> None:
                         client,
                         "POST",
                         f"/internal/tasks/{task_id}/status",
-                        json={"status": "completed", "summary": result[:1000], "verified": True},
+                        json={
+                            "status": "needs_confirmation" if goal_requested else "completed",
+                            "summary": result[:1000],
+                            "verified": not goal_requested,
+                        },
                     )
                     print(
-                        f"Task {task_id} marked completed; verified={final_update.get('task', {}).get('verified')}",
+                        f"Task {task_id} marked {final_update.get('task', {}).get('status')}; "
+                        f"verified={final_update.get('task', {}).get('verified')}; proposals={proposal_count}",
                         flush=True,
                     )
                 except Exception as exc:
