@@ -270,7 +270,7 @@ test("browser action proposals reject credential and payment fields", async () =
   const testEnv = { ...env, OMNEX_BROWSER_ALLOWED_HOSTS: "example.com" };
   const response = await call("/internal/browser-action-proposals", {
     method: "POST", token: workerToken, body: {
-      action: "fill", url: "https://example.com/", target: "Password", target_role: "password", value: "secret"
+      action: "fill", url: "https://example.com/", target: "Password", target_role: "textbox", value: "secret"
     }
   }, testEnv);
   assert.equal(response.status, 403);
