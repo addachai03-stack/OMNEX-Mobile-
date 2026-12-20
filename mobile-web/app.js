@@ -93,7 +93,7 @@
   });
   $("refreshBtn").addEventListener("click", refreshTasks);
   const agentNames = {strategist:"Strategist",project_manager:"Project Manager",workflow_designer:"Workflow Designer",web_researcher:"Web Researcher",document_analyst:"Document Analyst",market_analyst:"Market Analyst",architect:"Solution Architect",frontend_builder:"Frontend Builder",backend_engineer:"Backend Engineer",qa_engineer:"QA Engineer",data_analyst:"Data Analyst",security_reviewer:"Security Reviewer",browser_operator:"Browser Operator",integration_operator:"Integration Operator",release_manager:"Release Manager"};
-  const renderAgentData = (data, approvals, workforce) => {
+  const renderAgentData = (data, approvals, workforce, browserProposals) => {
     const root=$("agentRunList"); root.replaceChildren();
     const runs=Array.isArray(data.runs)?data.runs:[];
     const jobs=Array.isArray(data.jobs)?data.jobs:[];
@@ -124,6 +124,20 @@
     const pending=(approvals.approvals||[]).filter(a=>a.decision==="pending");
     if(!pending.length){const p=document.createElement("p");p.className="empty";p.textContent="No pending approvals.";ar.append(p);}
     pending.forEach(a=>{const row=document.createElement("article");row.className="task";const title=document.createElement("strong");title.textContent=(agentNames[a.agent_id]||a.agent_id)+" · "+a.title;const desc=document.createElement("p");desc.textContent=a.description;const buttons=document.createElement("div");buttons.className="button-row";["approved","rejected"].forEach(decision=>{const b=document.createElement("button");b.className=decision==="approved"?"secondary":"danger";b.textContent=decision==="approved"?"Approve":"Reject";b.addEventListener("click",()=>decideApproval(a.id,decision));buttons.append(b);});row.append(title,desc,buttons);ar.append(row);});
+    const browserRoot=$("browserActionApprovalList");browserRoot.replaceChildren();
+    const browserItems=Array.isArray(browserProposals?.proposals)?browserProposals.proposals:[];
+    const pendingBrowser=browserItems.filter(item=>item.decision==="pending");
+    if(!pendingBrowser.length){const p=document.createElement("p");p.className="empty";p.textContent="No pending browser action proposals.";browserRoot.append(p);}
+    pendingBrowser.forEach(item=>{
+      const row=document.createElement("article");row.className="task";
+      const title=document.createElement("strong");title.textContent=item.action.toUpperCase()+" · "+(item.target||"Page action");
+      const url=document.createElement("small");url.textContent=item.url;
+      const detail=document.createElement("p");detail.textContent=item.action==="fill"?"Proposed value: "+String(item.value||"").slice(0,120):"Proposed value: "+(item.value||"—");
+      const note=document.createElement("p");note.className="hint";note.textContent="Approval records your decision only. Browser execution is disabled.";
+      const buttons=document.createElement("div");buttons.className="button-row";
+      ["approved","rejected"].forEach(decision=>{const b=document.createElement("button");b.className=decision==="approved"?"secondary":"danger";b.textContent=decision==="approved"?"Approve proposal":"Reject";b.addEventListener("click",async()=>{b.disabled=true;try{await api("/api/v1/browser-action-proposals/"+encodeURIComponent(item.id)+"/decision",{method:"POST",body:JSON.stringify({decision})});await refreshAgents();}catch(error){b.disabled=false;note.textContent=error.message;}});buttons.append(b);});
+      row.append(title,url,detail,note,buttons);browserRoot.append(row);
+    });
     if(workforce){const status=document.querySelector(".agent-control-note span");if(status)status.textContent=workforce.deployed_agents+" / "+workforce.agents.length+" deployed · "+workforce.note;}
   };
   const renderAudit = (events) => {
@@ -139,7 +153,7 @@
   };
   const refreshAgents = async () => {
     if(!state.connected)return;
-    try{const [data,approvals,workforce,audit]=await Promise.all([api("/api/v1/agent-runs"),api("/api/v1/approvals"),api("/api/v1/workforce"),api("/api/v1/audit")]);renderAgentData(data,approvals,workforce);renderAudit(audit.events);}
+    try{const [data,approvals,workforce,audit,browserProposals]=await Promise.all([api("/api/v1/agent-runs"),api("/api/v1/approvals"),api("/api/v1/workforce"),api("/api/v1/audit"),api("/api/v1/browser-action-proposals")]);renderAgentData(data,approvals,workforce,browserProposals);renderAudit(audit.events);}
     catch(error){$("agentRunStatus").textContent="Agent data load failed: "+error.message;}
   };
   const executeSpecialistJob = async (id,button) => {
