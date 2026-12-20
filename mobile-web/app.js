@@ -81,7 +81,7 @@
     if(state.recognition){try{state.recognition.stop();}catch(_){}}
     if("speechSynthesis" in window)window.speechSynthesis.cancel();
     state.voiceOutputEnabled=false;$("voiceOutputBtn").textContent="Voice replies: OFF";$("voiceOutputBtn").setAttribute("aria-pressed","false");
-    clearCredentials(); renderTasks([]);
+    clearCredentials(); renderTasks([]); renderGitHubRequests([]);
     setConnected(false, "Disconnected. Access token cleared from page memory.");
   });
   $("toggleTokenBtn").addEventListener("click", () => {
