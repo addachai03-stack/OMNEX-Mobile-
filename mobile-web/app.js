@@ -9,7 +9,7 @@
     badge.textContent = yes ? "CONNECTED" : "OFFLINE";
     badge.className = "badge " + (yes ? "online" : "offline");
     message.textContent = text;
-    ["taskInput","runBtn","stopBtn","refreshBtn","disconnectBtn","agentGoal","autonomyMode","createAgentRunBtn","refreshAgentsBtn"].forEach(id => $(id).disabled = !yes);
+    ["taskInput","runBtn","stopBtn","refreshBtn","disconnectBtn","agentGoal","autonomyMode","createAgentRunBtn","refreshAgentsBtn","githubPath","githubTitle","githubCommitMessage","githubContent","proposeGitHubBtn","refreshGitHubBtn"].forEach(id => $(id).disabled = !yes);
     $("chatInput").disabled = !yes || !state.brainReady;
     $("sendChatBtn").disabled = !yes || !state.brainReady || state.chatSending;
     $("aiRoutingMode").disabled = !yes || !state.brainReady;
@@ -71,6 +71,7 @@
       setConnected(true, "Secure gateway verified. " + executorText + " Live task data loaded. " + (state.brainReady ? "AI Brain ready." : "AI Brain unavailable."));
       renderTasks(data.tasks);
       await refreshAgents();
+      await refreshGitHubRequests();
     } catch (error) {
       clearCredentials();
       setConnected(false, error.message + " Access token cleared. Check the gateway setup.");
@@ -160,6 +161,60 @@
     try{const result=await api("/api/v1/approvals/"+id+"/decision",{method:"POST",body:JSON.stringify({decision})});$("agentRunStatus").textContent=decision==="approved"?"Approval recorded. No external action executed.":"Request rejected.";await refreshAgents();}
     catch(error){$("agentRunStatus").textContent=error.message;}
   };
+
+  const renderGitHubRequests = items => {
+    const root = $("githubRequestList"); root.replaceChildren();
+    if (!Array.isArray(items) || !items.length) {
+      const p=document.createElement("p");p.className="empty";p.textContent="No GitHub proposals yet.";root.append(p);return;
+    }
+    items.forEach(item => {
+      const row=document.createElement("article");row.className="task";
+      const title=document.createElement("strong");title.textContent=(item.operation==="create_file"?"Create file":"Update file")+" · "+item.path;
+      const meta=document.createElement("small");meta.textContent=item.status+" · "+new Date(Number(item.created_at)*1000).toLocaleString();
+      row.append(title,meta);
+      const detail=document.createElement("p");detail.textContent=item.title+" · "+item.commit_message;row.append(detail);
+      const preview=document.createElement("details");const summary=document.createElement("summary");summary.textContent="Review proposed file content";const content=document.createElement("pre");content.className="specialist-result";content.textContent=item.content||"(No content)";preview.append(summary,content);row.append(preview);
+      if(item.status==="awaiting_approval"){
+        const buttons=document.createElement("div");buttons.className="button-row";
+        ["approved","rejected"].forEach(decision=>{
+          const b=document.createElement("button");b.className=decision==="approved"?"primary":"danger";b.textContent=decision==="approved"?"Approve & queue":"Reject";
+          b.addEventListener("click",()=>decideGitHubRequest(item.id,decision,b));buttons.append(b);
+        });
+        row.append(buttons);
+      }
+      if(item.result_url){
+        const link=document.createElement("a");link.href=item.result_url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open draft pull request #"+item.result_pr;link.className="github-result-link";row.append(link);
+      }
+      if(item.approval_reason && item.status==="failed"){const error=document.createElement("p");error.textContent="Worker error: "+item.approval_reason;row.append(error);}
+      root.append(row);
+    });
+  };
+  const refreshGitHubRequests = async () => {
+    if(!state.connected)return;
+    try{const data=await api("/api/v1/github-operator/requests");renderGitHubRequests(data.requests);}
+    catch(error){$("githubOperatorStatus").textContent="GitHub Operator load failed: "+error.message;}
+  };
+  const decideGitHubRequest = async (id,decision,button) => {
+    button.disabled=true;
+    try{
+      await api("/api/v1/github-operator/requests/"+encodeURIComponent(id)+"/decision",{method:"POST",body:JSON.stringify({decision,reason:decision==="approved"?"Owner approved from OMNEX mobile console.":"Rejected by owner from OMNEX mobile console."})});
+      $("githubOperatorStatus").textContent=decision==="approved"?"Approved. The private worker will create a draft PR on its next scheduled run.":"Proposal rejected; no repository change was made.";
+      await refreshGitHubRequests();
+    }catch(error){$("githubOperatorStatus").textContent=error.message;button.disabled=false;}
+  };
+  $("proposeGitHubBtn").addEventListener("click",async()=>{
+    const path=$("githubPath").value.trim(),title=$("githubTitle").value.trim(),commit_message=$("githubCommitMessage").value.trim(),content=$("githubContent").value;
+    if(!path||!title||!commit_message||!content){$("githubOperatorStatus").textContent="Complete all fields before submitting.";return;}
+    $("proposeGitHubBtn").disabled=true;$("githubOperatorStatus").textContent="Submitting a proposal for owner approval…";
+    try{
+      const result=await api("/api/v1/github-operator/requests",{method:"POST",body:JSON.stringify({operation:"create_file",path,title,commit_message,content,base_ref:"main"})});
+      $("githubPath").value="";$("githubTitle").value="";$("githubCommitMessage").value="";$("githubContent").value="";
+      $("githubOperatorStatus").textContent="Proposal "+result.id.slice(0,8)+" saved. Nothing is written until you approve it.";
+      await refreshGitHubRequests();
+    }catch(error){$("githubOperatorStatus").textContent="Proposal failed: "+error.message;}
+    finally{$("proposeGitHubBtn").disabled=!state.connected;}
+  });
+  $("refreshGitHubBtn").addEventListener("click",refreshGitHubRequests);
   $("createAgentRunBtn").addEventListener("click",async()=>{
     const goal=$("agentGoal").value.trim();if(!goal)return;
     $("createAgentRunBtn").disabled=true;$("agentRunStatus").textContent="OMNEX AI is planning specialist assignments…";
@@ -171,6 +226,7 @@
 
   window.setInterval(refreshTasks, 5000);
   window.setInterval(refreshAgents, 10000);
+  window.setInterval(refreshGitHubRequests, 10000);
   $("runBtn").addEventListener("click", async () => {
     const text = $("taskInput").value.trim();
     if (!text) { message.textContent = "Enter a task first."; return; }
