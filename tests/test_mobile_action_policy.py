@@ -17,7 +17,7 @@ HOSTS = {"example.com"}
 class ActionPolicyTests(unittest.TestCase):
     def test_allows_approved_click_proposal_but_never_enables_execution(self):
         result = validate_action_proposal(
-            {"action": "click", "url": "https://example.com/", "target": "Continue"},
+            {"action": "click", "url": "https://example.com/", "target": "Continue", "target_role": "button"},
             HOSTS,
         )
         self.assertTrue(result["approval_required"])
@@ -33,7 +33,7 @@ class ActionPolicyTests(unittest.TestCase):
                 with self.assertRaises(ActionPolicyError):
                     validate_action_proposal(
                         {"action": "fill", "url": "https://example.com/",
-                         "target": target, "value": "anything"},
+                         "target": target, "target_role": "textbox", "value": "anything"},
                         HOSTS,
                     )
 
@@ -41,7 +41,7 @@ class ActionPolicyTests(unittest.TestCase):
         with self.assertRaises(ActionPolicyError):
             validate_action_proposal(
                 {"action": "click", "url": "https://example.com/",
-                 "target": "xpath=//button"},
+                 "target": "xpath=//button", "target_role": "button"},
                 HOSTS,
             )
 
@@ -55,13 +55,13 @@ class ActionPolicyTests(unittest.TestCase):
         with self.assertRaises(ActionPolicyError):
             validate_action_proposal(
                 {"action": "press", "url": "https://example.com/",
-                 "target": "Search", "value": "Control+L"},
+                 "target": "Search", "target_role": "searchbox", "value": "Control+L"},
                 HOSTS,
             )
 
     def test_scroll_direction_is_normalized(self):
         result = validate_action_proposal(
-            {"action": "scroll", "url": "https://example.com/", "value": "DOWN"},
+            {"action": "scroll", "url": "https://example.com/", "target_role": "document", "value": "DOWN"},
             HOSTS,
         )
         self.assertEqual(result["value"], "down")
