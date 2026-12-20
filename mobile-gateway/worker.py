@@ -133,13 +133,22 @@ async def inspect_page(url: str) -> tuple[str, bytes, list[dict]]:
               const label = node.getAttribute("aria-label") || node.getAttribute("placeholder") ||
                 node.getAttribute("title") || node.innerText || node.getAttribute("name") || "";
               const type = (node.getAttribute("type") || "").toLowerCase();
+              const inForm = !!node.closest("form");
+              const isSubmit = (node.tagName === "BUTTON" && inForm && type !== "button") ||
+                (node.tagName === "INPUT" && ["submit", "image", "reset"].includes(type));
               const role = type === "password" ? "password" :
-                (node.getAttribute("role") || (node.tagName === "TEXTAREA" ? "textarea" :
-                (node.tagName === "INPUT" ? (type === "search" ? "searchbox" : "textbox") :
-                (node.tagName === "SELECT" ? "combobox" : (node.tagName === "A" ? "link" : "button"))))).toLowerCase();
+                (isSubmit ? "submit" : (node.getAttribute("role") || (node.tagName === "TEXTAREA" ? "textarea" :
+                (node.tagName === "INPUT" ? (type === "search" ? "searchbox" :
+                (["button", "reset"].includes(type) ? "button" : "textbox")) :
+                (node.tagName === "SELECT" ? "combobox" : (node.tagName === "A" ? "link" : "button")))))).toLowerCase();
+              let sameOriginLink = true;
+              if (node.tagName === "A") {
+                try { sameOriginLink = new URL(node.href, location.href).origin === location.origin; }
+                catch (_) { sameOriginLink = false; }
+              }
               return {label: String(label).replace(/\\s+/g, " ").trim().slice(0, 240), role,
                 box: {x: rect.x, y: rect.y, width: rect.width, height: rect.height}, visible,
-                enabled: !node.disabled && visible};
+                enabled: !node.disabled && visible && !isSubmit && sameOriginLink};
             }).filter(item => item.visible && item.label)
             """)
             summary = (
