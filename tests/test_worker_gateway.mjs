@@ -270,7 +270,7 @@ test("browser action proposals reject credential and payment fields", async () =
   const testEnv = { ...env, OMNEX_BROWSER_ALLOWED_HOSTS: "example.com" };
   const response = await call("/internal/browser-action-proposals", {
     method: "POST", token: workerToken, body: {
-      action: "fill", url: "https://example.com/", target: "Password", value: "secret"
+      action: "fill", url: "https://example.com/", target: "Password", target_role: "password", value: "secret"
     }
   }, testEnv);
   assert.equal(response.status, 403);
@@ -280,7 +280,7 @@ test("browser action proposals reject hosts outside the allowlist", async () => 
   const testEnv = { ...env, OMNEX_BROWSER_ALLOWED_HOSTS: "example.com" };
   const response = await call("/internal/browser-action-proposals", {
     method: "POST", token: workerToken, body: {
-      action: "click", url: "https://evil.example/", target: "Continue"
+      action: "click", url: "https://evil.example/", target: "Continue", target_role: "button"
     }
   }, testEnv);
   assert.equal(response.status, 422);
@@ -313,3 +313,15 @@ test("owner decision endpoint records an approval but never executes it", async 
   assert.equal(data.execution, "disabled");
   assert.equal(audit, true);
 });
+
+test("browser action API rejects filling a non-text-entry role", async () => {
+  const testEnv = { ...env, OMNEX_BROWSER_ALLOWED_HOSTS: "example.com" };
+  const response = await call("/internal/browser-action-proposals", {
+    method: "POST", token: workerToken, body: {
+      action: "fill", url: "https://example.com/", target: "Continue",
+      target_role: "button", value: "unexpected text"
+    }
+  }, testEnv);
+  assert.equal(response.status, 403);
+});
+
