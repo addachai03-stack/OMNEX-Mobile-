@@ -233,3 +233,83 @@ test("cost-optimized route fails closed instead of silently selecting a larger m
   assert.equal(response.status, 502);
   assert.deepEqual(calls, ["@cf/meta/llama-3.2-3b-instruct"]);
 });
+
+
+test("worker can submit a safe browser action proposal but execution stays disabled", async () => {
+  let inserted = null;
+  const testEnv = {
+    ...env,
+    OMNEX_BROWSER_ALLOWED_HOSTS: "example.com,www.example.com",
+    DB: {
+      prepare(sql) {
+        return { bind(...args) { return { run: async () => { inserted = { sql, args }; return { success: true }; } }; } };
+      },
+    },
+  };
+  const response = await call("/internal/browser-action-proposals", {
+    method: "POST", token: workerToken, body: {
+      task_id: "task_123", action: "click", url: "https://example.com/",
+      target: "Continue", value: ""
+    }
+  }, testEnv);
+  assert.equal(response.status, 202);
+  const data = await response.json();
+  assert.equal(data.decision, "pending");
+  assert.equal(data.execution, "disabled");
+  assert.equal(inserted.args[2], "click");
+});
+
+test("browser action proposal route rejects missing worker authentication", async () => {
+  const response = await call("/internal/browser-action-proposals", {
+    method: "POST", body: { action: "click", url: "https://example.com/", target: "Continue" }
+  });
+  assert.equal(response.status, 401);
+});
+
+test("browser action proposals reject credential and payment fields", async () => {
+  const testEnv = { ...env, OMNEX_BROWSER_ALLOWED_HOSTS: "example.com" };
+  const response = await call("/internal/browser-action-proposals", {
+    method: "POST", token: workerToken, body: {
+      action: "fill", url: "https://example.com/", target: "Password", value: "secret"
+    }
+  }, testEnv);
+  assert.equal(response.status, 403);
+});
+
+test("browser action proposals reject hosts outside the allowlist", async () => {
+  const testEnv = { ...env, OMNEX_BROWSER_ALLOWED_HOSTS: "example.com" };
+  const response = await call("/internal/browser-action-proposals", {
+    method: "POST", token: workerToken, body: {
+      action: "click", url: "https://evil.example/", target: "Continue"
+    }
+  }, testEnv);
+  assert.equal(response.status, 422);
+});
+
+test("owner decision endpoint records an approval but never executes it", async () => {
+  const proposal = { id: "11111111-1111-4111-8111-111111111111", action: "click", url: "https://example.com/", target: "Continue", value: "" };
+  let audit = false;
+  const testEnv = {
+    ...env,
+    DB: {
+      prepare(sql) {
+        return {
+          bind(...args) {
+            return {
+              first: async () => sql.includes("UPDATE browser_action_proposals") ? proposal : null,
+              run: async () => { audit = true; return { success: true }; },
+            };
+          },
+        };
+      },
+    },
+  };
+  const response = await call("/api/v1/browser-action-proposals/" + proposal.id + "/decision", {
+    method: "POST", token: mobileToken, body: { decision: "approved" }
+  }, testEnv);
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.status, "approved");
+  assert.equal(data.execution, "disabled");
+  assert.equal(audit, true);
+});
