@@ -108,6 +108,23 @@
       <p class="security-note">Approval unlocks internal AI analysis for that specialist when you tap Run specialist analysis. No browser clicks, account changes or external actions are performed.</p>
     </section>
 
+
+    <section class="panel" aria-labelledby="githubOperatorTitle">
+      <div class="panel-heading"><div><p class="eyebrow">APPROVAL-GATED TOOL</p><h2 id="githubOperatorTitle">GitHub Operator</h2></div><span class="mode">DRAFT PR ONLY</span></div>
+      <p class="hint">OMNEX can prepare a repository change. It will not write until you approve it. Approved changes create a draft pull request against main; no automatic merge or deployment.</p>
+      <label for="githubPath">New file path</label>
+      <input id="githubPath" maxlength="240" placeholder="docs/your-file.md" autocomplete="off" disabled>
+      <label for="githubTitle">Pull request title</label>
+      <input id="githubTitle" maxlength="120" placeholder="Describe the proposed change" disabled>
+      <label for="githubCommitMessage">Commit message</label>
+      <input id="githubCommitMessage" maxlength="180" placeholder="Add proposed documentation" disabled>
+      <label for="githubContent">File content</label>
+      <textarea id="githubContent" rows="7" maxlength="45000" placeholder="Paste the complete new UTF-8 text file here…" disabled></textarea>
+      <div class="button-row"><button id="proposeGitHubBtn" class="primary" disabled>Submit for approval</button><button id="refreshGitHubBtn" class="secondary" disabled>Refresh</button></div>
+      <p id="githubOperatorStatus" class="hint">Connect the gateway to submit and review repository proposals.</p>
+      <div class="agent-live-block"><h3>OWNER APPROVAL QUEUE</h3><div id="githubRequestList" class="activity"><p class="empty">No GitHub proposals loaded.</p></div></div>
+      <p class="security-note">Allowed folders: mobile-web/, cloudflare/omnex-mobile-gateway/, tests/ and docs/. Workflow files, secrets, environment files, direct main commits and automatic merges are blocked. One approved request is processed per scheduled run.</p>
+    </section>
     <section class="panel" aria-labelledby="taskTitle">
       <div class="panel-heading"><div><p class="eyebrow">COMMAND CENTER</p><h2 id="taskTitle">Give OMNEX a task</h2></div><span class="mode">DRY RUN</span></div>
       <textarea id="taskInput" rows="3" maxlength="2000" placeholder="open https://example.com/" disabled></textarea>
