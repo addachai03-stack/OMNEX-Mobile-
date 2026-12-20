@@ -7,3 +7,5 @@
 select{width:100%;border:1px solid #34445e;border-radius:11px;background:#080f1b;color:var(--text);padding:13px;font:13px ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.agent-live-block{margin-top:16px}.agent-live-block h3{font:10px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.14em;color:var(--cyan);margin:0 0 8px}.agent-live-block .button-row{margin-top:9px}.agent-live-block .danger{min-width:90px}.agent-live-block .secondary{min-width:90px}
 
 .specialist-result{white-space:pre-wrap;overflow-wrap:anywhere;border-left:2px solid var(--cyan);padding:10px 12px;background:#0a1220;border-radius:0 10px 10px 0;max-height:320px;overflow:auto;font-size:11px;line-height:1.6;color:#dbe7f8}
+
+.github-result-link{display:inline-block;margin-top:10px;color:var(--cyan);font-size:12px;text-decoration:underline;text-underline-offset:3px}details{margin-top:10px;color:#b9c8dc;font-size:11px}details summary{cursor:pointer;color:var(--cyan)}details pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;margin-top:8px}
