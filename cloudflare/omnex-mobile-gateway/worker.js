@@ -250,7 +250,7 @@ export default {
       if (target && (/^(xpath=|css=|\/\/|[#.])/.test(target))) return json({ error: "Only visible text or accessible labels are accepted as targets" }, 422);
       if (action !== "scroll" && !target) return json({ error: "Target text or accessible label is required" }, 422);
       if (action === "fill" && !value) return json({ error: "Fill proposals require a value" }, 422);
-      if (action === "press" && !["enter", "tab", "escape"].includes(value.toLowerCase())) return json({ error: "Only Enter, Tab and Escape are allowed" }, 422);
+      if (action === "press" && !["tab", "escape"].includes(value.toLowerCase())) return json({ error: "Enter is blocked to prevent form submission; only Tab and Escape are allowed" }, 422);
       if (action === "scroll" && !["", "up", "down"].includes(value.toLowerCase())) return json({ error: "Scroll direction must be up or down" }, 422);
       const id = crypto.randomUUID(), now = Math.floor(Date.now() / 1000);
       await env.DB.prepare("INSERT INTO browser_action_proposals(id,task_id,action,url,target,target_role,value,decision,created_at) VALUES(?,?,?,?,?,?,?,'pending',?)")
