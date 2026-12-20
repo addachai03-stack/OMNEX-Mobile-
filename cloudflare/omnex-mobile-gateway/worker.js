@@ -234,20 +234,20 @@ export default {
       const targetRole = typeof data.target_role === "string" ? data.target_role.trim().toLowerCase() : "";
       const value = typeof data.value === "string" ? data.value.trim() : "";
       const allowedActions = new Set(["click", "fill", "press", "scroll"]);
-      const allowedHosts = new Set(String(env.OMNEX_BROWSER_ALLOWED_HOSTS || "").split(",").map(x => x.trim().toLowerCase().replace(/\\.$/, "")).filter(Boolean));
+      const allowedHosts = new Set(String(env.OMNEX_BROWSER_ALLOWED_HOSTS || "").split(",").map(x => x.trim().toLowerCase().replace(/\.$/, "")).filter(Boolean));
       let parsed;
       try { parsed = new URL(urlText); } catch (e) { return json({ error: "A valid HTTPS URL is required" }, 422); }
       if (!allowedActions.has(action)) return json({ error: "Unsupported proposed action" }, 422);
-      if (parsed.protocol !== "https:" || parsed.username || parsed.password || (parsed.port && parsed.port !== "443") || !allowedHosts.has(parsed.hostname.toLowerCase().replace(/\\.$/, ""))) {
+      if (parsed.protocol !== "https:" || parsed.username || parsed.password || (parsed.port && parsed.port !== "443") || !allowedHosts.has(parsed.hostname.toLowerCase().replace(/\.$/, ""))) {
         return json({ error: "URL must use HTTPS on an explicitly allowlisted host" }, 422);
       }
-      if (urlText.length > 2048 || target.length > 240 || targetRole.length > 40 || value.length > 1000 || /[\\u0000-\\u001f]/.test(target + targetRole + value)) return json({ error: "Proposal fields are invalid or too long" }, 422);
+      if (urlText.length > 2048 || target.length > 240 || targetRole.length > 40 || value.length > 1000 || /[\u0000-\u001f]/.test(target + targetRole + value)) return json({ error: "Proposal fields are invalid or too long" }, 422);
       if (!["button","link","textbox","textfield","searchbox","textarea","combobox","document"].includes(targetRole)) return json({ error: "Target role is missing or unsupported" }, 422);
       if (action === "fill" && !["textbox","textfield","searchbox","textarea","combobox"].includes(targetRole)) return json({ error: "Fill is only allowed for visible text-entry controls" }, 403);
       if (action === "scroll" && targetRole !== "document") return json({ error: "Scroll proposals must target the document" }, 422);
       const sensitive = /(password|passwd|passcode|otp|one[- ]?time|verification|credit.?card|debit.?card|cvv|cvc|security.?code|bank|upi|payment|recovery.?code|secret|token)/i;
       if (sensitive.test(target) || (action === "fill" && sensitive.test(value))) return json({ error: "Sensitive account, credential or payment actions are blocked" }, 403);
-      if (target && (/^(xpath=|css=|\\/\\/|[#.])/.test(target))) return json({ error: "Only visible text or accessible labels are accepted as targets" }, 422);
+      if (target && (/^(xpath=|css=|\/\/|[#.])/.test(target))) return json({ error: "Only visible text or accessible labels are accepted as targets" }, 422);
       if (action !== "scroll" && !target) return json({ error: "Target text or accessible label is required" }, 422);
       if (action === "fill" && !value) return json({ error: "Fill proposals require a value" }, 422);
       if (action === "press" && !["enter", "tab", "escape"].includes(value.toLowerCase())) return json({ error: "Only Enter, Tab and Escape are allowed" }, 422);
