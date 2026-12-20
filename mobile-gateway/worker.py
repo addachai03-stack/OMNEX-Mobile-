@@ -255,7 +255,6 @@ async def run_worker() -> None:
                                             json={**proposal, "url": url, "task_id": task_id},
                                         )
                                         proposal_count += 1
-                                        proposal_count += 1
                                         result += "\nOwner approval proposal created: " + str(created.get("proposal_id", ""))[:80]
                                     except Exception as proposal_error:
                                         result += "\nProposal not saved: " + type(proposal_error).__name__
@@ -287,6 +286,7 @@ async def run_worker() -> None:
                                             client, "POST", "/internal/browser-action-proposals",
                                             json={**proposal, "url": url, "task_id": task_id},
                                         )
+                                        proposal_count += 1
                                         result += "\nOwner approval proposal created: " + str(created.get("proposal_id", ""))[:80]
                                     except Exception as proposal_error:
                                         result += "\nProposal not saved: " + type(proposal_error).__name__
