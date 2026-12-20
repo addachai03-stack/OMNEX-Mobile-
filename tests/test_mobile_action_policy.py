@@ -61,17 +61,18 @@ class ActionPolicyTests(unittest.TestCase):
                     validate_page_url(url, HOSTS)
 
     def test_press_is_limited_to_safe_keys(self):
-        with self.assertRaises(ActionPolicyError):
-            validate_action_proposal(
-                {
-                    "action": "press",
-                    "url": "https://example.com/",
-                    "target": "Search",
-                    "target_role": "searchbox",
-                    "value": "Control+L",
-                },
-                HOSTS,
-            )
+        for value in ("Enter", "Control+L"):
+            with self.subTest(value=value), self.assertRaises(ActionPolicyError):
+                validate_action_proposal(
+                    {
+                        "action": "press",
+                        "url": "https://example.com/",
+                        "target": "Search",
+                        "target_role": "searchbox",
+                        "value": value,
+                    },
+                    HOSTS,
+                )
 
     def test_scroll_direction_is_normalized(self):
         result = validate_action_proposal(
