@@ -1,4 +1,5 @@
 """Unit tests for the restricted remote-browser worker."""
+
 import importlib.util
 import unittest
 from pathlib import Path
@@ -56,6 +57,7 @@ class WorkerValidationTests(unittest.TestCase):
             worker.parse_task("click the login button")
         with self.assertRaises(ValueError):
             worker.parse_task("open https://example.org/")
+
 
 if __name__ == "__main__":
     unittest.main()
