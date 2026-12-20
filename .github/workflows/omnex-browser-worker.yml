@@ -61,7 +61,7 @@ jobs:
           python -m pip install --disable-pip-version-check -r mobile-gateway/worker-requirements.txt
           python -m playwright install --with-deps chromium
 
-      - name: Claim and process at most one read-only task
+      - name: Inspect one allowlisted page and draft owner-review proposals
         if: steps.worker-secret.outputs.configured == 'true'
         env:
           OMNEX_GATEWAY_URL: https://omnex-mobile-gateway.addachai03.workers.dev
