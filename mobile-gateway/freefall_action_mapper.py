@@ -78,7 +78,9 @@ def map_freefall_commands(lines: list[str], targets: list[dict]) -> list[dict]:
                 and len(value) <= 1000
                 and not _SENSITIVE.search(label + " " + value)
             ):
-                proposals.append({"action": "fill", "target": label, "target_role": role, "value": value})
+                proposals.append(
+                    {"action": "fill", "target": label, "target_role": role, "value": value}
+                )
             continue
 
         match = _PRESS.fullmatch(line.strip())
