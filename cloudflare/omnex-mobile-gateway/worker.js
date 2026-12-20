@@ -231,6 +231,7 @@ export default {
       const action = typeof data.action === "string" ? data.action.trim().toLowerCase() : "";
       const urlText = typeof data.url === "string" ? data.url.trim() : "";
       const target = typeof data.target === "string" ? data.target.trim() : "";
+      const targetRole = typeof data.target_role === "string" ? data.target_role.trim().toLowerCase() : "";
       const value = typeof data.value === "string" ? data.value.trim() : "";
       const allowedActions = new Set(["click", "fill", "press", "scroll"]);
       const allowedHosts = new Set(String(env.OMNEX_BROWSER_ALLOWED_HOSTS || "").split(",").map(x => x.trim().toLowerCase().replace(/\\.$/, "")).filter(Boolean));
@@ -240,7 +241,10 @@ export default {
       if (parsed.protocol !== "https:" || parsed.username || parsed.password || (parsed.port && parsed.port !== "443") || !allowedHosts.has(parsed.hostname.toLowerCase().replace(/\\.$/, ""))) {
         return json({ error: "URL must use HTTPS on an explicitly allowlisted host" }, 422);
       }
-      if (urlText.length > 2048 || target.length > 240 || value.length > 1000 || /[\\u0000-\\u001f]/.test(target + value)) return json({ error: "Proposal fields are invalid or too long" }, 422);
+      if (urlText.length > 2048 || target.length > 240 || targetRole.length > 40 || value.length > 1000 || /[\\u0000-\\u001f]/.test(target + targetRole + value)) return json({ error: "Proposal fields are invalid or too long" }, 422);
+      if (!["button","link","textbox","textfield","searchbox","textarea","combobox","document"].includes(targetRole)) return json({ error: "Target role is missing or unsupported" }, 422);
+      if (action === "fill" && !["textbox","textfield","searchbox","textarea","combobox"].includes(targetRole)) return json({ error: "Fill is only allowed for visible text-entry controls" }, 403);
+      if (action === "scroll" && targetRole !== "document") return json({ error: "Scroll proposals must target the document" }, 422);
       const sensitive = /(password|passwd|passcode|otp|one[- ]?time|verification|credit.?card|debit.?card|cvv|cvc|security.?code|bank|upi|payment|recovery.?code|secret|token)/i;
       if (sensitive.test(target) || (action === "fill" && sensitive.test(value))) return json({ error: "Sensitive account, credential or payment actions are blocked" }, 403);
       if (target && (/^(xpath=|css=|\\/\\/|[#.])/.test(target))) return json({ error: "Only visible text or accessible labels are accepted as targets" }, 422);
@@ -249,8 +253,8 @@ export default {
       if (action === "press" && !["enter", "tab", "escape"].includes(value.toLowerCase())) return json({ error: "Only Enter, Tab and Escape are allowed" }, 422);
       if (action === "scroll" && !["", "up", "down"].includes(value.toLowerCase())) return json({ error: "Scroll direction must be up or down" }, 422);
       const id = crypto.randomUUID(), now = Math.floor(Date.now() / 1000);
-      await env.DB.prepare("INSERT INTO browser_action_proposals(id,task_id,action,url,target,value,decision,created_at) VALUES(?,?,?,?,?,?,'pending',?)")
-        .bind(id, typeof data.task_id === "string" ? data.task_id.slice(0, 80) : "", action, parsed.toString(), target, value, now).run();
+      await env.DB.prepare("INSERT INTO browser_action_proposals(id,task_id,action,url,target,target_role,value,decision,created_at) VALUES(?,?,?,?,?,?,?,'pending',?)")
+        .bind(id, typeof data.task_id === "string" ? data.task_id.slice(0, 80) : "", action, parsed.toString(), target, targetRole, value, now).run();
       return json({ proposal_id: id, decision: "pending", approval_required: true, execution: "disabled" }, 202);
     }
     if (path === "/api/v1/approvals" && request.method === "GET") {
