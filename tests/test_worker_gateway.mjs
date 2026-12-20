@@ -249,7 +249,7 @@ test("worker can submit a safe browser action proposal but execution stays disab
   const response = await call("/internal/browser-action-proposals", {
     method: "POST", token: workerToken, body: {
       task_id: "task_123", action: "click", url: "https://example.com/",
-      target: "Continue", value: ""
+      target: "Continue", target_role: "button", value: ""
     }
   }, testEnv);
   assert.equal(response.status, 202);
