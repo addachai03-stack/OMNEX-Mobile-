@@ -45,7 +45,12 @@ class ActionPolicyTests(unittest.TestCase):
     def test_rejects_arbitrary_css_or_xpath_selector_shape(self):
         with self.assertRaises(ActionPolicyError):
             validate_action_proposal(
-                {"action": "click", "url": "https://example.com/", "target": "xpath=//button", "target_role": "button"},
+                {
+                    "action": "click",
+                    "url": "https://example.com/",
+                    "target": "xpath=//button",
+                    "target_role": "button",
+                },
                 HOSTS,
             )
 
