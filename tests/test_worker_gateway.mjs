@@ -416,7 +416,18 @@ test("worker may pause a browser task for owner confirmation without marking it 
             return {
               first: async () => {
                 if (sql.includes("SELECT * FROM tasks")) {
-                  return { id: "task-confirm-1", worker_id: "worker-1", status: "running", stop_requested: 0 };
+                  return {
+                    id: "task-confirm-1",
+                    text: "open https://example.com then find the contact page",
+                    mode: "dry-run",
+                    status: "running",
+                    summary: "",
+                    created_at: 1,
+                    updated_at: 1,
+                    worker_id: "worker-1",
+                    stop_requested: 0,
+                    verified: 0,
+                  };
                 }
                 if (sql.includes("UPDATE tasks SET status")) {
                   saved = args;
