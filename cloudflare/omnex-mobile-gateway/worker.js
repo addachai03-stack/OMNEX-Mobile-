@@ -365,7 +365,7 @@ export default {
       const pageText = typeof data.page_text === "string" ? data.page_text.slice(0, 8000) : "";
       const targets = Array.isArray(data.targets) ? data.targets.slice(0, 40) : [];
       if (!taskText || taskText.length > 2000 || !Array.isArray(data.targets) || targets.length > 40) {
-        return json({ error: "task_text and at most 80 visible targets are required" }, 422);
+        return json({ error: "task_text and at most 40 visible targets are required" }, 422);
       }
       const safeTargets = [];
       for (const item of targets) {
