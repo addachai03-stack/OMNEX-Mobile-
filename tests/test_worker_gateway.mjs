@@ -364,3 +364,43 @@ test("browser planner requires worker authentication", async () => {
   });
   assert.equal(response.status, 401);
 });
+
+
+test("worker can pause a goal task for owner confirmation without marking it complete", async () => {
+  const row = {
+    id: "task_confirm-1",
+    text: "open https://example.com then find the contact page",
+    mode: "dry-run",
+    status: "running",
+    summary: "",
+    worker_id: "gha-confirm-test",
+    stop_requested: 0,
+    verified: 0,
+  };
+  const testEnv = {
+    ...env,
+    DB: {
+      prepare(sql) {
+        return {
+          bind(...args) {
+            return {
+              first: async () => sql.startsWith("SELECT * FROM tasks")
+                ? row
+                : { ...row, status: args[0], summary: args[1], verified: args[2] },
+            };
+          },
+        };
+      },
+    },
+  };
+  const response = await call("/internal/tasks/task_confirm-1/status", {
+    method: "POST",
+    token: workerToken,
+    workerId: "gha-confirm-test",
+    body: { status: "needs_confirmation", summary: "Owner review is required.", verified: false },
+  }, testEnv);
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.task.status, "needs_confirmation");
+  assert.equal(data.task.verified, false);
+});
