@@ -39,7 +39,9 @@ jobs:
           node --check cloudflare/omnex-mobile-gateway/worker.js
           node --test tests/test_worker_gateway.mjs
           python -m unittest discover -s mobile-gateway -p 'test_*.py' -v
-          python tests/test_freefall_bridge.py\n          python tests/test_mobile_action_policy.py\n          python tests/test_freefall_action_mapper.py
+          python tests/test_freefall_bridge.py
+          python tests/test_mobile_action_policy.py
+          python tests/test_freefall_action_mapper.py
 
       - name: Check whether the private worker token is configured
         id: worker-secret
