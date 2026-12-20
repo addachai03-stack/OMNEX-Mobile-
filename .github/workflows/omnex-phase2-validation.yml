@@ -1,0 +1,31 @@
+name: OMNEX Phase 2 Validation
+
+on:
+  push:
+    branches: [feat/omnex-github-operator-phase2]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Syntax checks
+        run: |
+          node --check cloudflare/omnex-mobile-gateway/worker.js
+          node --check mobile-web/app.js
+          python -m py_compile mobile-gateway/github_operator_worker.py
+      - name: Gateway security and routing tests
+        run: node --test tests/test_worker_gateway.mjs
