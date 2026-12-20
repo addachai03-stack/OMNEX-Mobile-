@@ -71,6 +71,8 @@ def validate_action_proposal(proposal: object, allowed_hosts: set[str]) -> dict:
     value = _bounded_text(proposal.get("value", ""), "value", MAX_VALUE,
                           required=action == "fill")
 
+    if target and (target.lower().startswith(("xpath=", "css=")) or target.startswith(("//", "#", "."))):
+        raise ActionPolicyError("Only visible text or accessible labels are accepted as targets")
     if SENSITIVE_WORDS.search(target):
         raise ActionPolicyError("Sensitive account or payment targets are blocked")
     if action == "fill" and SENSITIVE_WORDS.search(target):
