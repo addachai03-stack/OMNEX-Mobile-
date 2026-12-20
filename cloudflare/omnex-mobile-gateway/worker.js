@@ -5,7 +5,7 @@ const GITHUB_REPOSITORY = "addachai03-stack/OMNEX-Mobile-";
 const GITHUB_ALLOWED_PREFIXES = ["mobile-web/", "cloudflare/omnex-mobile-gateway/", "tests/", "docs/"];
 const GITHUB_MAX_CONTENT = 45000;
 function validGitHubPath(path) {
-  if (typeof path !== "string" || !path || path.length > 240 || path.startsWith("/") || path.includes("\\\\") || path.split("/").some(part => !part || part === "." || part === "..")) return false;
+  if (typeof path !== "string" || !path || path.length > 240 || path.startsWith("/") || path.includes("\\") || path.split("/").some(part => !part || part === "." || part === "..")) return false;
   const lower = path.toLowerCase();
   if (lower.split("/").some(part => part.startsWith(".env") || part.includes("secret") || part.includes("credential") || part === ".github")) return false;
   if (lower.startsWith(".github/") || lower.startsWith("mobile-web/.github/")) return false;
