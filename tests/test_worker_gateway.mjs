@@ -404,3 +404,40 @@ test("worker can pause a goal task for owner confirmation without marking it com
   assert.equal(data.task.status, "needs_confirmation");
   assert.equal(data.task.verified, false);
 });
+
+test("worker may pause a browser task for owner confirmation without marking it verified", async () => {
+  let saved = null;
+  const testEnv = {
+    ...env,
+    DB: {
+      prepare(sql) {
+        return {
+          bind(...args) {
+            return {
+              first: async () => {
+                if (sql.includes("SELECT * FROM tasks")) {
+                  return { id: "task-confirm-1", worker_id: "worker-1", status: "running", stop_requested: 0 };
+                }
+                if (sql.includes("UPDATE tasks SET status")) {
+                  saved = args;
+                  return { id: "task-confirm-1", status: args[0], verified: args[2] ? 1 : 0 };
+                }
+                return null;
+              },
+            };
+          },
+        };
+      },
+    },
+  };
+  const response = await call("/internal/tasks/task-confirm-1/status", {
+    method: "POST", token: workerToken, workerId: "worker-1",
+    body: { status: "needs_confirmation", summary: "Owner review required.", verified: false },
+  }, testEnv);
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.task.status, "needs_confirmation");
+  assert.equal(data.task.verified, false);
+  assert.equal(saved[0], "needs_confirmation");
+  assert.equal(saved[2], false);
+});
