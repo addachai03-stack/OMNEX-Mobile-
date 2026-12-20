@@ -8,12 +8,14 @@ on:
     paths:
       - "mobile-gateway/**"
       - "deploy/freefall-brain/**"
-      - "mobile-web/**"\n      - "cloudflare/omnex-mobile-gateway/**"
+      - "mobile-web/**"
+      - "cloudflare/omnex-mobile-gateway/**"
       - "tests/test_mobile_gateway.py"
       - "tests/test_mobile_worker.py"
       - "tests/test_freefall_bridge.py"
       - "tests/test_mobile_action_policy.py"
-      - "tests/test_freefall_action_mapper.py"\n      - "tests/test_worker_gateway.mjs"
+      - "tests/test_freefall_action_mapper.py"
+      - "tests/test_worker_gateway.mjs"
       - ".github/workflows/mobile-tests.yml"
   workflow_dispatch:
 
