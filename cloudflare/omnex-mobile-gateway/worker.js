@@ -11,9 +11,9 @@ function validGitHubPath(path) {
   if (lower.startsWith(".github/") || lower.startsWith("mobile-web/.github/")) return false;
   return GITHUB_ALLOWED_PREFIXES.some(prefix => path.startsWith(prefix));
 }
-function githubRequest(row) {
+function githubRequest(row, includeContent = true) {
   return {
-    id: row.id, operation: row.operation, path: row.path, content: row.content,
+    id: row.id, operation: row.operation, path: row.path, content: includeContent ? row.content : "",
     base_ref: row.base_ref, base_sha: row.base_sha, title: row.title,
     commit_message: row.commit_message, status: row.status,
     approval_reason: row.approval_reason || "", result_url: row.result_url || "",
@@ -226,8 +226,8 @@ export default {
 
     if (path === "/api/v1/github-operator/requests" && request.method === "GET") {
       if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
-      const rows = await env.DB.prepare("SELECT id,operation,path,content,base_ref,base_sha,title,commit_message,status,approval_reason,result_url,result_branch,result_pr,created_at,updated_at FROM github_operator_requests ORDER BY created_at DESC LIMIT 50").all();
-      return json({ requests: (rows.results || []).map(githubRequest), repository: GITHUB_REPOSITORY });
+      const rows = await env.DB.prepare("SELECT id,operation,path,content,base_ref,base_sha,title,commit_message,status,approval_reason,result_url,result_branch,result_pr,created_at,updated_at FROM github_operator_requests ORDER BY created_at DESC LIMIT 20").all();
+      return json({ requests: (rows.results || []).map(row => githubRequest(row, row.status === "awaiting_approval")), repository: GITHUB_REPOSITORY });
     }
     if (path === "/api/v1/github-operator/requests" && request.method === "POST") {
       if (!mobile()) return new Response(null, { status: 401, headers: cors(ORIGIN) });
