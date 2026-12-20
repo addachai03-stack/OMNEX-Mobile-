@@ -206,7 +206,7 @@ async def run_worker() -> None:
                                 json={
                                     "task_text": task["text"],
                                     "page_text": result[:8000],
-                                    "targets": targets[:80],
+                                    "targets": targets[:40],
                                 },
                             )
                             plan_lines = planned.get("commands", [])[:6]
