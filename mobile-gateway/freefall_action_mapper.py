@@ -18,6 +18,8 @@ _SENSITIVE = re.compile(r"password|passwd|otp|verification|credit.?card|debit.?c
 def _target_at(x: float, y: float, targets: list[dict]) -> dict | None:
     matches = []
     for item in targets:
+        if item.get("enabled") is False or item.get("visible") is False:
+            continue
         try:
             box = item["box"]
             left, top = float(box["x"]), float(box["y"])
