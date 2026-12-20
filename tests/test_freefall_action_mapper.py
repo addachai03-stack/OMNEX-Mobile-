@@ -28,6 +28,11 @@ class FreefallActionMapperTests(unittest.TestCase):
         proposals = map_freefall_commands(['click 50 150', 'type "secret"'], TARGETS)
         self.assertEqual(proposals, [])
 
+    def test_disabled_targets_are_not_proposed(self):
+        disabled = [{"label": "Continue", "role": "button", "enabled": False,
+                     "box": {"x": 20, "y": 80, "width": 100, "height": 40}}]
+        self.assertEqual(map_freefall_commands(["click 50 100"], disabled), [])
+
     def test_unmapped_click_does_not_guess_target_for_following_type(self):
         proposals = map_freefall_commands(['click 700 600', 'type "hello"'], TARGETS)
         self.assertEqual(proposals, [])
