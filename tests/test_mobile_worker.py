@@ -48,6 +48,10 @@ class WorkerValidationTests(unittest.TestCase):
             worker.parse_task("open https://docs.example.com/guide"),
             "https://docs.example.com/guide",
         )
+        self.assertEqual(
+            worker.parse_task("open https://docs.example.com/guide then find the contact page"),
+            "https://docs.example.com/guide",
+        )
         with self.assertRaises(ValueError):
             worker.parse_task("click the login button")
         with self.assertRaises(ValueError):
