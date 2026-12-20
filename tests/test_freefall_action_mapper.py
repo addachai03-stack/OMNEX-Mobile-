@@ -66,6 +66,13 @@ class FreefallActionMapperTests(unittest.TestCase):
             ],
         )
 
+    def test_enter_is_never_proposed_because_it_can_submit_forms(self):
+        proposals = map_freefall_commands(["click 50 20", "press Enter"], TARGETS)
+        self.assertEqual(
+            proposals,
+            [{"action": "click", "target": "Search", "target_role": "searchbox", "value": ""}],
+        )
+
     def test_scroll_becomes_directional_proposal(self):
         proposals = map_freefall_commands(["scroll 500 500 0 -300"], TARGETS)
         self.assertEqual(
