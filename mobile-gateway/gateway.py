@@ -4,6 +4,7 @@ This is deliberately a queue/API layer, not a browser executor. A separate,
 trusted worker must claim tasks and execute them. No task is reported done
 unless that worker explicitly reports a verified result.
 """
+
 from __future__ import annotations
 
 import hmac
@@ -181,7 +182,13 @@ async def worker_task(request: Request):
     summary = data.get("summary", "")
     verified = data.get("verified", False)
     worker_id = request.headers.get("x-omnex-worker", "")[:80]
-    if not isinstance(status, str) or status not in VALID_STATES or not isinstance(summary, str) or len(summary) > 1000 or not isinstance(verified, bool):
+    if (
+        not isinstance(status, str)
+        or status not in VALID_STATES
+        or not isinstance(summary, str)
+        or len(summary) > 1000
+        or not isinstance(verified, bool)
+    ):
         return JSONResponse({"error": "Invalid status, summary or verified flag"}, status_code=422)
     if status == "completed" and verified is not True:
         return JSONResponse({"error": "A completed task requires verified=true"}, status_code=409)
@@ -194,7 +201,10 @@ async def worker_task(request: Request):
             return Response(status_code=403)
         if row["stop_requested"] and status not in {"stopped", "failed"}:
             return JSONResponse({"error": "Stop was requested; worker must stop this task"}, status_code=409)
-        con.execute("UPDATE tasks SET status=?,summary=?,verified=?,updated_at=? WHERE id=?", (status, summary, int(verified), now, task_id))
+        con.execute(
+            "UPDATE tasks SET status=?,summary=?,verified=?,updated_at=? WHERE id=?",
+            (status, summary, int(verified), now, task_id),
+        )
         updated = con.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
     return JSONResponse({"task": _task(updated)})
 

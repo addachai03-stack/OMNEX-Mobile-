@@ -17,6 +17,7 @@ The `tasks` table and index are provisioned from `schema.sql`.
 - `DB`: D1 database binding.
 - `OMNEX_GATEWAY_TOKEN`: secret text binding for the PWA.
 - `OMNEX_WORKER_TOKEN`: separate secret text binding for the private worker.
+- `OMNEX_BROWSER_ALLOWED_HOSTS`: comma-separated exact hostnames accepted for action proposals (plain-text Worker variable; use the same allowlist as the Actions variable).
 
 Do not commit either token, put them in the PWA source, or expose the worker token to browser JavaScript.
 
@@ -75,3 +76,21 @@ Specialist jobs can produce persisted AI work products after owner approval wher
 ## AI model routing
 
 The gateway routes chat requests across Cloudflare-hosted Workers AI models: Llama 3.2 3B is the default cost-optimized route, Gemma 4 is balanced, GPT-OSS 20B is low latency, and GPT-OSS 120B is for reasoning. Balanced, low-latency and reasoning routes fall back to Gemma 4 if the selected model errors; the cost-optimized route fails closed rather than silently switching to a larger model. The router reports the selected model, requested mode and whether fallback was used. Workers AI usage remains subject to account quotas and any applicable charges after included allocation.
+
+
+## Freefall mobile action proposal flow (approval-only)
+
+The Freefall bridge remains in dry-run mode. The browser worker now collects a bounded list of visible, named DOM controls from the inspected page and maps a small subset of Freefall's planned commands (coordinate click, click-then-type into a visible text field, Enter/Tab/Escape, and scroll) into **proposals**. It posts those proposals to the worker-authenticated `/internal/browser-action-proposals` route. Unmapped or sensitive targets are dropped rather than guessed.
+
+The PWA reads `GET /api/v1/browser-action-proposals` and shows pending proposals in the Browser Action Approvals inbox. The owner can record `approved` or `rejected` via `POST /api/v1/browser-action-proposals/{id}/decision`.
+
+**Important:** approval currently records the owner's decision only. There is no browser action execution endpoint, and the worker does not click, type, submit, purchase, message, or enter credentials. This is deliberate until the executor can re-check the exact page, target and proposal immediately before acting.
+
+### D1 migration
+
+Before deploying the updated Worker, apply `migrations/0002_browser_action_proposals.sql` to the existing `omnex-mobile-gateway` D1 database (Cloudflare Dashboard → D1 → database → Console). The updated `schema.sql` also includes this table for fresh provisioning. Configure the Actions variable `OMNEX_BROWSER_ALLOWED_HOSTS` to the exact public hostnames the worker may inspect. Do not deploy the new Worker before the D1 migration is applied.
+
+
+### Built-in Workers AI planner fallback
+
+If `OMNEX_FREEFALL_BRAIN_URL` is not configured, the isolated browser worker asks the authenticated gateway's `/internal/browser-plan` endpoint to produce a small Freefall-grammar plan using the task, visible page text and a bounded list of visible enabled controls. The mapper converts only coordinate clicks, safe text-field fills, limited key presses and scroll commands into approval proposals. This keeps the Python Freefall WebSocket Brain optional; the existing Cloudflare Workers AI binding can supply the planning model. It remains planning-only and every proposed browser action still requires owner review. Webpage content is treated as untrusted data and must not override the user's task.

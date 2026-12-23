@@ -40,6 +40,8 @@ jobs:
           node --test tests/test_worker_gateway.mjs
           python -m unittest discover -s mobile-gateway -p 'test_*.py' -v
           python tests/test_freefall_bridge.py
+          python tests/test_mobile_action_policy.py
+          python tests/test_freefall_action_mapper.py
 
       - name: Check whether the private worker token is configured
         id: worker-secret
@@ -59,7 +61,7 @@ jobs:
           python -m pip install --disable-pip-version-check -r mobile-gateway/worker-requirements.txt
           python -m playwright install --with-deps chromium
 
-      - name: Claim and process at most one read-only task
+      - name: Inspect one allowlisted page and draft owner-review proposals
         if: steps.worker-secret.outputs.configured == 'true'
         env:
           OMNEX_GATEWAY_URL: https://omnex-mobile-gateway.addachai03.workers.dev

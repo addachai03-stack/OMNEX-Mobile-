@@ -1,4 +1,5 @@
 """Offline tests for the narrow Freefall protocol-v1 bridge."""
+
 import importlib.util
 import struct
 import sys
@@ -15,17 +16,17 @@ SPEC.loader.exec_module(bridge)
 class FreefallBridgeTests(unittest.TestCase):
     def test_remote_requires_wss_and_adds_protocol_path(self):
         self.assertEqual(
-            bridge.validate_brain_url("wss://brain.example.com"),
-            "wss://brain.example.com/v1/session",
+            bridge.validate_brain_url("wss://brain.invalid"),
+            "wss://brain.invalid/v1/session",
         )
         with self.assertRaises(ValueError):
-            bridge.validate_brain_url("ws://brain.example.com")
+            bridge.validate_brain_url("ws://brain.invalid")
         with self.assertRaises(ValueError):
             bridge.validate_brain_url("ws://localhost")
         with self.assertRaises(ValueError):
-            bridge.validate_brain_url("https://brain.example.com")
+            bridge.validate_brain_url("https://brain.invalid")
         with self.assertRaises(ValueError):
-            bridge.validate_brain_url("wss://brain.example.com:80")
+            bridge.validate_brain_url("wss://brain.invalid:80")
 
     def test_loopback_ws_is_allowed(self):
         self.assertEqual(
@@ -35,9 +36,9 @@ class FreefallBridgeTests(unittest.TestCase):
 
     def test_credentials_and_unknown_paths_are_rejected(self):
         with self.assertRaises(ValueError):
-            bridge.validate_brain_url("wss://user:pass@brain.example.com")
+            bridge.validate_brain_url("wss://user:pass@brain.invalid")
         with self.assertRaises(ValueError):
-            bridge.validate_brain_url("wss://brain.example.com/admin")
+            bridge.validate_brain_url("wss://brain.invalid/admin")
 
     def test_frame_header_matches_protocol_v1(self):
         packet = bridge.encode_screen_frame(bytes((0xFF, 0xD8)) + b"jpeg" + bytes((0xFF, 0xD9)), seq=7, timestamp=12.5)

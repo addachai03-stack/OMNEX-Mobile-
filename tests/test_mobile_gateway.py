@@ -1,4 +1,5 @@
 """Offline tests for the OMNEX mobile gateway queue."""
+
 import importlib
 import os
 import tempfile
@@ -33,9 +34,7 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/v1/health", headers=self.mobile).json()["status"], "ok")
 
     def test_only_dry_run_tasks_are_accepted_and_persisted(self):
-        refused = self.client.post(
-            "/api/v1/tasks", headers=self.mobile, json={"text": "do something", "mode": "drive"}
-        )
+        refused = self.client.post("/api/v1/tasks", headers=self.mobile, json={"text": "do something", "mode": "drive"})
         self.assertEqual(refused.status_code, 403)
         accepted = self.client.post(
             "/api/v1/tasks", headers=self.mobile, json={"text": "inspect a public page", "mode": "dry-run"}
@@ -47,9 +46,7 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(listed[0]["status"], "queued")
 
     def test_worker_owns_claim_and_must_verify_completion(self):
-        created = self.client.post(
-            "/api/v1/tasks", headers=self.mobile, json={"text": "inspect a page"}
-        ).json()
+        created = self.client.post("/api/v1/tasks", headers=self.mobile, json={"text": "inspect a page"}).json()
         task_id = created["task_id"]
         claim = self.client.post("/internal/claim", headers=self.worker).json()["task"]
         self.assertEqual(claim["id"], task_id)
@@ -70,9 +67,9 @@ class GatewayTests(unittest.TestCase):
         self.assertTrue(verified.json()["task"]["verified"])
 
     def test_other_worker_cannot_read_claimed_task(self):
-        task_id = self.client.post(
-            "/api/v1/tasks", headers=self.mobile, json={"text": "inspect a page"}
-        ).json()["task_id"]
+        task_id = self.client.post("/api/v1/tasks", headers=self.mobile, json={"text": "inspect a page"}).json()[
+            "task_id"
+        ]
         self.client.post("/internal/claim", headers=self.worker)
         other = {
             "Authorization": self.worker["Authorization"],

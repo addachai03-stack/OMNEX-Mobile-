@@ -5,6 +5,7 @@ JPEG browser frame and a user task to a separately hosted Freefall Brain,
 records the Brain's planned command lines, and acknowledges them as dry-run.
 It never clicks, types, navigates, or submits anything in the browser.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -215,30 +216,36 @@ async def preview_task(
                         line = cmd.get("line")
                         mode = cmd.get("mode", "dry-run")
                         if not isinstance(line, str) or not line.strip():
-                            replies.append({
-                                "cmd_id": cmd["cmd_id"],
-                                "ok": False,
-                                "at": time.monotonic(),
-                                "error": "bad_command",
-                            })
+                            replies.append(
+                                {
+                                    "cmd_id": cmd["cmd_id"],
+                                    "ok": False,
+                                    "at": time.monotonic(),
+                                    "error": "bad_command",
+                                }
+                            )
                             result.errors.append("Blocked a malformed command")
                             continue
                         if mode != "dry-run":
-                            replies.append({
-                                "cmd_id": cmd["cmd_id"],
-                                "ok": False,
-                                "at": time.monotonic(),
-                                "error": "mode_unavailable",
-                            })
+                            replies.append(
+                                {
+                                    "cmd_id": cmd["cmd_id"],
+                                    "ok": False,
+                                    "at": time.monotonic(),
+                                    "error": "mode_unavailable",
+                                }
+                            )
                             result.errors.append("Blocked a non-dry-run command")
                             continue
                         result.commands.append(line[:1000])
-                        replies.append({
-                            "cmd_id": cmd["cmd_id"],
-                            "ok": True,
-                            "at": time.monotonic(),
-                            "observed": {"via": "dry-run", "planned": [line[:1000]]},
-                        })
+                        replies.append(
+                            {
+                                "cmd_id": cmd["cmd_id"],
+                                "ok": True,
+                                "at": time.monotonic(),
+                                "observed": {"via": "dry-run", "planned": [line[:1000]]},
+                            }
+                        )
                     # A dry-run command is never executed, so the page
                     # remains visually unchanged. Send a fresh frame before
                     # acknowledging it so the Brain can continue its next turn.

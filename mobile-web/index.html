@@ -104,15 +104,16 @@
       <p id="agentRunStatus" class="hint">Connect gateway to create a persisted agent plan.</p>
       <div class="agent-live-block"><h3>RUNS &amp; SPECIALIST JOBS</h3><div id="agentRunList" class="activity"><p class="empty">No agent runs loaded.</p></div></div>
       <div class="agent-live-block"><h3>APPROVAL INBOX</h3><div id="approvalList" class="activity"><p class="empty">No approvals loaded.</p></div></div>
+      <div class="agent-live-block"><h3>BROWSER ACTION APPROVALS</h3><div id="browserActionApprovalList" class="activity"><p class="empty">No browser action proposals.</p></div></div>
       <div class="agent-live-block"><h3>ORCHESTRATION AUDIT</h3><div id="auditList" class="activity"><p class="empty">No audit events loaded.</p></div></div>
       <p class="security-note">Approval unlocks internal AI analysis for that specialist when you tap Run specialist analysis. No browser clicks, account changes or external actions are performed.</p>
     </section>
 
     <section class="panel" aria-labelledby="taskTitle">
       <div class="panel-heading"><div><p class="eyebrow">COMMAND CENTER</p><h2 id="taskTitle">Give OMNEX a task</h2></div><span class="mode">DRY RUN</span></div>
-      <textarea id="taskInput" rows="3" maxlength="2000" placeholder="open https://example.com/" disabled></textarea>
+      <textarea id="taskInput" rows="3" maxlength="2000" placeholder="open https://example.com then find the contact page" disabled></textarea>
       <div class="button-row"><button id="runBtn" class="primary" disabled>Start task</button><button id="stopBtn" class="danger" disabled>Stop agent</button></div>
-      <p class="hint">Read-only page inspection only. Format: open https://approved-host/path (the host must be allowlisted). No clicks, typing, form submissions, purchases, messages, downloads, or credential entry.</p>
+      <p class="hint">Read-only page inspection only. Start with an allowlisted URL, then describe the goal: open https://approved-host/path then find the contact page. OMNEX drafts actions for your approval; it does not execute them yet.</p>
     </section>
 
     <section class="panel" aria-labelledby="activityTitle">
