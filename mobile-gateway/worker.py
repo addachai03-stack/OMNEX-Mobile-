@@ -282,6 +282,7 @@ async def run_worker() -> None:
                             if plan_lines:
                                 result += "\n".join(str(line)[:500] for line in plan_lines)
                                 from freefall_action_mapper import map_freefall_commands
+
                                 proposals = map_freefall_commands(plan_lines, targets)
                                 for proposal in proposals[:6]:
                                     try:
@@ -292,7 +293,10 @@ async def run_worker() -> None:
                                             json={**proposal, "url": url, "task_id": task_id},
                                         )
                                         proposal_count += 1
-                                        result += "\nOwner approval proposal created: " + str(created.get("proposal_id", ""))[:80]
+                                        result += (
+                                            "\nOwner approval proposal created: "
+                                            + str(created.get("proposal_id", ""))[:80]
+                                        )
                                     except Exception as proposal_error:
                                         result += "\nProposal not saved: " + type(proposal_error).__name__
                             else:
