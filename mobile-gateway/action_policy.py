@@ -67,12 +67,8 @@ def validate_action_proposal(proposal: object, allowed_hosts: set[str]) -> dict:
         raise ActionPolicyError("Action is not in the mobile allowlist")
 
     url = validate_page_url(proposal.get("url"), allowed_hosts)
-    target = _bounded_text(
-        proposal.get("target", ""), "target", MAX_TARGET, required=action != "scroll"
-    )
-    value = _bounded_text(
-        proposal.get("value", ""), "value", MAX_VALUE, required=action == "fill"
-    )
+    target = _bounded_text(proposal.get("target", ""), "target", MAX_TARGET, required=action != "scroll")
+    value = _bounded_text(proposal.get("value", ""), "value", MAX_VALUE, required=action == "fill")
     target_role = _bounded_text(proposal.get("target_role", ""), "target_role", 40).lower()
 
     if target and (target.lower().startswith(("xpath=", "css=")) or target.startswith(("//", "#", "."))):
