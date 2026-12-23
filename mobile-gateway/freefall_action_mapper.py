@@ -35,8 +35,7 @@ def _target_at(x: float, y: float, targets: list[dict]) -> dict | None:
     return min(
         matches,
         key=lambda item: (
-            float(item.get("box", {}).get("width", 999999))
-            * float(item.get("box", {}).get("height", 999999))
+            float(item.get("box", {}).get("width", 999999)) * float(item.get("box", {}).get("height", 999999))
         ),
         default=None,
     )
@@ -78,9 +77,7 @@ def map_freefall_commands(lines: list[str], targets: list[dict]) -> list[dict]:
                 and len(value) <= 1000
                 and not _SENSITIVE.search(label + " " + value)
             ):
-                proposals.append(
-                    {"action": "fill", "target": label, "target_role": role, "value": value}
-                )
+                proposals.append({"action": "fill", "target": label, "target_role": role, "value": value})
             continue
 
         match = _PRESS.fullmatch(line.strip())
