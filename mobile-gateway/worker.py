@@ -255,7 +255,10 @@ async def run_worker() -> None:
                                             json={**proposal, "url": url, "task_id": task_id},
                                         )
                                         proposal_count += 1
-                                        result += "\nOwner approval proposal created: " + str(created.get("proposal_id", ""))[:80]
+                                        result += (
+                                            "\nOwner approval proposal created: "
+                                            + str(created.get("proposal_id", ""))[:80]
+                                        )
                                     except Exception as proposal_error:
                                         result += "\nProposal not saved: " + type(proposal_error).__name__
                             if preview.errors:
@@ -283,7 +286,9 @@ async def run_worker() -> None:
                                 for proposal in proposals[:6]:
                                     try:
                                         created = await _gateway_request(
-                                            client, "POST", "/internal/browser-action-proposals",
+                                            client,
+                                            "POST",
+                                            "/internal/browser-action-proposals",
                                             json={**proposal, "url": url, "task_id": task_id},
                                         )
                                         proposal_count += 1
@@ -324,7 +329,9 @@ async def run_worker() -> None:
                     print(f"Task {task_id} processing error: {type(exc).__name__}: {str(exc)[:400]}", flush=True)
                     try:
                         await _gateway_request(
-                            client, "POST", f"/internal/tasks/{task_id}/status",
+                            client,
+                            "POST",
+                            f"/internal/tasks/{task_id}/status",
                             json={"status": "failed", "summary": f"{type(exc).__name__}: {str(exc)[:400]}"},
                         )
                     except Exception as status_exc:
